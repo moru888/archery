@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>🎯 ARCH/REC — Archery Practice Tracker</title>
+
+<!-- PWA Meta -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ARCH/REC">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#080a0f">
+<meta name="description" content="アーチェリー練習・試合記録アプリ">
+
+<!-- PWA Icons (SVGをインライン生成) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%23080a0f'/><circle cx='256' cy='256' r='200' fill='none' stroke='%23e8b84b' stroke-width='12'/><circle cx='256' cy='256' r='150' fill='none' stroke='%23e02020' stroke-width='12'/><circle cx='256' cy='256' r='100' fill='none' stroke='%232060c8' stroke-width='12'/><circle cx='256' cy='256' r='50' fill='%23f0c800'/><circle cx='256' cy='256' r='16' fill='%23fff'/><line x1='256' y1='56' x2='256' y2='456' stroke='%23e8b84b' stroke-width='3' opacity='0.3'/><line x1='56' y1='256' x2='456' y2='256' stroke='%23e8b84b' stroke-width='3' opacity='0.3'/></svg>">
+
+<!-- Manifest (インライン) -->
+<link rel="manifest" href="data:application/manifest+json,{
+  %22name%22:%22ARCH/REC — Archery Tracker%22,
+  %22short_name%22:%22ARCH/REC%22,
+  %22description%22:%22アーチェリー練習・試合記録アプリ%22,
+  %22start_url%22:%22./%22,
+  %22display%22:%22standalone%22,
+  %22background_color%22:%22%23080a0f%22,
+  %22theme_color%22:%22%23080a0f%22,
+  %22orientation%22:%22portrait-primary%22,
+  %22icons%22:[{
+    %22src%22:%22data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%23080a0f'/><circle cx='256' cy='256' r='200' fill='none' stroke='%23e8b84b' stroke-width='12'/><circle cx='256' cy='256' r='50' fill='%23f0c800'/><circle cx='256' cy='256' r='16' fill='%23fff'/></svg>%22,
+    %22sizes%22:%22512x512%22,
+    %22type%22:%22image/svg+xml%22,
+    %22purpose%22:%22any maskable%22
+  }]
+}">
+
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Zen+Kaku+Gothic+New:wght@300;400;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #080a0f;
+  --bg2: #0d1018;
+  --surface: #111520;
+  --surface2: #181d2a;
+  --surface3: #1e2435;
+  --border: #252d42;
+  --border2: #2e3850;
+  --gold: #e8b84b;
+  --gold2: #c99830;
+  --gold-dim: rgba(232,184,75,0.15);
+  --red: #e05252;
+  --blue: #4e8fe8;
+  --green: #4ec48a;
+  --text: #dde2f0;
+  --text2: #8892aa;
+  --text3: #4a5470;
+  --practice: #4e8fe8;
+  --match: #e05252;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Zen Kaku Gothic New',sans-serif;min-height:100vh;overflow-x:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+
+/* Noise overlay */
+body::after{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:9999;opacity:.5}
+
+/* NAV */
+.nav{display:flex;align-items:center;padding:0 24px;height:56px;border-bottom:1px solid var(--border);background:rgba(8,10,15,0.9);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+.nav-logo{font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--gold);letter-spacing:-0.5px}
+.nav-logo span{color:var(--text3)}
+.nav-tabs{display:flex;gap:2px;margin-left:32px}
+.nav-tab{padding:6px 16px;border-radius:6px;font-size:13px;cursor:pointer;color:var(--text2);border:none;background:none;font-family:'Zen Kaku Gothic New',sans-serif;transition:all .15s}
+.nav-tab:hover{color:var(--text);background:var(--surface2)}
+.nav-tab.active{color:var(--gold);background:var(--gold-dim)}
+.nav-actions{margin-left:auto;display:flex;gap:8px}
+.nav-btn{padding:6px 14px;border-radius:6px;font-size:12px;cursor:pointer;font-family:'DM Mono',monospace;letter-spacing:.5px;transition:all .15s;border:1px solid var(--border2);background:var(--surface);color:var(--text2)}
+.nav-btn:hover{color:var(--text);border-color:var(--text3)}
+.nav-btn.primary{background:var(--gold);color:#000;border-color:var(--gold);font-weight:500}
+.nav-btn.primary:hover{background:var(--gold2);border-color:var(--gold2)}
+
+/* VIEWS */
+.view{display:none;padding:24px;max-width:1100px;margin:0 auto}
+.view.active{display:block}
+
+/* ═══ RECORD VIEW ═══ */
+.record-layout{display:grid;grid-template-columns:2fr 360px;gap:20px;align-items:start}
+@media(max-width:860px){.record-layout{grid-template-columns:1fr}}
+
+/* Session meta */
+.meta-bar{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;margin-bottom:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.meta-field label{font-size:9px;color:var(--text3);letter-spacing:3px;text-transform:uppercase;display:block;margin-bottom:5px}
+.meta-field input,.meta-field select{background:transparent;border:none;color:var(--text);font-family:'DM Mono',monospace;font-size:12px;width:100%;outline:none}
+.meta-field select option{background:var(--surface2)}
+.meta-field input[type=text]{border-bottom:1px solid var(--border2);padding-bottom:2px}
+.meta-field input[type=text]:focus{border-color:var(--gold)}
+/* ブラウザが自動付加する曜日表示を非表示 */
+#mDate::-webkit-datetime-edit-day-field,
+#mDate::-webkit-datetime-edit-month-field,
+#mDate::-webkit-datetime-edit-year-field{color:var(--text)}
+#mDate::-webkit-calendar-picker-indicator{filter:invert(0.6)}
+/* Safari/iOSの曜日自動表示を非表示 */
+#mDate::-webkit-datetime-edit-week-field{display:none !important;width:0 !important}
+#mDate::-webkit-datetime-edit-text:first-child{display:none !important}
+
+/* Type toggle */
+.type-toggle{display:flex;gap:6px;align-items:center}
+.type-btn{padding:4px 12px;border-radius:20px;border:1px solid var(--border2);background:transparent;font-size:11px;cursor:pointer;font-family:'DM Mono',monospace;color:var(--text2);transition:all .15s}
+.type-btn.practice.active{background:rgba(78,143,232,0.2);border-color:var(--practice);color:var(--practice)}
+.type-btn.match.active{background:rgba(224,82,82,0.2);border-color:var(--match);color:var(--match)}
+
+/* Target */
+.target-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.card-label{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);letter-spacing:3px;text-transform:uppercase}
+.end-badge{font-family:'DM Mono',monospace;font-size:12px;color:var(--gold);background:var(--gold-dim);padding:3px 10px;border-radius:4px}
+.canvas-wrap{position:relative;width:100%;max-width:640px;margin:0 auto;cursor:crosshair}
+#targetCanvas{width:100%;display:block}
+.hint{font-size:10px;color:var(--text3);text-align:center;margin-top:8px;letter-spacing:1px}
+
+/* Right panel */
+.right-col{display:flex;flex-direction:column;gap:14px}
+
+/* Arrow slots */
+.end-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.arrows-row{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:12px}
+.arr-slot{aspect-ratio:1;border-radius:7px;border:1.5px solid var(--border2);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .15s;position:relative;overflow:hidden}
+.arr-slot .snum{position:absolute;top:2px;left:3px;font-size:7px;color:rgba(255,255,255,.3);font-family:'DM Mono',monospace}
+.arr-slot .sval{font-family:'DM Mono',monospace;font-size:13px;font-weight:500}
+.arr-slot:hover{border-color:var(--gold)}
+.arr-slot.active{border-color:var(--gold);box-shadow:0 0 0 2px rgba(232,184,75,.25)}
+.arr-slot.empty .sval{color:var(--border2);font-size:18px}
+.score-row{display:flex;justify-content:space-between;align-items:flex-end}
+.end-pts{font-family:'DM Mono',monospace;font-size:32px;font-weight:500;color:var(--gold);line-height:1}
+.end-pts small{font-size:12px;color:var(--text3);font-weight:300;margin-left:4px}
+.end-meta-right{text-align:right;font-family:'DM Mono',monospace;font-size:11px;color:var(--text2)}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.btn{padding:9px;border-radius:8px;border:1px solid var(--border2);background:transparent;color:var(--text);font-family:'DM Mono',monospace;font-size:10px;cursor:pointer;letter-spacing:.5px;transition:all .15s}
+.btn:hover{background:var(--surface2);border-color:var(--text3)}
+.btn.primary{background:var(--gold);color:#000;border-color:var(--gold);font-weight:500}
+.btn.primary:hover{background:var(--gold2);border-color:var(--gold2)}
+.btn.danger{color:var(--red);border-color:rgba(224,82,82,.3)}
+.btn.danger:hover{background:rgba(224,82,82,.1);border-color:var(--red)}
+
+/* Summary */
+.sum-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.stat{background:var(--surface2);border-radius:8px;padding:10px 12px}
+.stat-l{font-size:8px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:3px}
+.stat-v{font-family:'DM Mono',monospace;font-size:22px;color:var(--text)}
+.stat-v.gold{color:var(--gold)}
+
+/* History list */
+.hist-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;max-height:280px;overflow-y:auto}
+.hist-card::-webkit-scrollbar{width:3px}
+.hist-card::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.end-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer}
+.end-row:last-child{border:none}
+.end-row:hover{background:rgba(255,255,255,.015)}
+.e-num{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);width:24px;flex-shrink:0}
+.e-arrows{display:flex;gap:3px;flex:1;flex-wrap:wrap}
+.mini-arr{width:20px;height:20px;border-radius:3px;display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:9px;font-weight:500}
+.e-sum{font-family:'DM Mono',monospace;font-size:13px;font-weight:500;color:var(--gold);width:26px;text-align:right;flex-shrink:0}
+
+/* Export */
+.export-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.export-out{background:var(--bg2);border:1px solid var(--border);border-radius:6px;padding:10px;font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);white-space:pre;overflow:auto;max-height:90px;margin-top:8px;line-height:1.7}
+.btn-sm{padding:7px 12px;border-radius:7px;border:1px solid var(--border2);background:transparent;color:var(--text2);font-family:'DM Mono',monospace;font-size:10px;cursor:pointer;letter-spacing:.5px;transition:all .15s;width:100%}
+.btn-sm:hover{background:var(--surface2);color:var(--text)}
+.btn-sm.primary{background:var(--gold);color:#000;border-color:var(--gold);font-weight:500;margin-top:6px}
+.btn-sm.primary:hover{background:var(--gold2)}
+
+/* ═══ HISTORY VIEW ═══ */
+.hist-filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;align-items:center}
+.filter-select{background:var(--surface);border:1px solid var(--border2);border-radius:7px;color:var(--text);font-family:'DM Mono',monospace;font-size:11px;padding:6px 12px;cursor:pointer;outline:none}
+.filter-select option{background:var(--surface2)}
+.tag-filter{display:flex;gap:6px}
+.tag-btn{padding:5px 14px;border-radius:20px;border:1px solid var(--border2);background:transparent;font-size:11px;cursor:pointer;font-family:'DM Mono',monospace;color:var(--text2);transition:all .15s}
+.tag-btn.all.active{background:var(--surface2);color:var(--text);border-color:var(--text3)}
+.tag-btn.practice.active{background:rgba(78,143,232,.2);border-color:var(--practice);color:var(--practice)}
+.tag-btn.match.active{background:rgba(224,82,82,.2);border-color:var(--match);color:var(--match)}
+
+.sessions-list{display:flex;flex-direction:column;gap:10px}
+.session-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;cursor:pointer;transition:all .15s}
+.session-card:hover{border-color:var(--border2);background:var(--surface2)}
+.sc-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.sc-date{font-family:'DM Mono',monospace;font-size:12px;color:var(--text)}
+.sc-tag{padding:2px 9px;border-radius:10px;font-size:10px;font-family:'DM Mono',monospace}
+.sc-tag.practice{background:rgba(78,143,232,.2);color:var(--practice)}
+.sc-tag.match{background:rgba(224,82,82,.2);color:var(--match)}
+.sc-title{font-size:13px;color:var(--text2);margin-left:auto}
+.sc-stats{display:flex;gap:20px}
+.sc-stat{font-family:'DM Mono',monospace;font-size:11px;color:var(--text3)}
+.sc-stat strong{color:var(--text);font-size:14px;display:block}
+.sc-dist{font-size:11px;color:var(--text3);margin-left:auto;align-self:center}
+.empty-state{text-align:center;padding:60px 0;color:var(--text3);font-size:13px}
+
+/* ═══ STATS VIEW ═══ */
+.stats-layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.stats-layout{grid-template-columns:1fr}}
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px}
+.chart-card.full{grid-column:1/-1}
+.chart-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.period-tabs{display:flex;gap:4px}
+.period-tab{padding:4px 10px;border-radius:5px;font-size:10px;cursor:pointer;font-family:'DM Mono',monospace;color:var(--text3);border:1px solid transparent;transition:all .15s}
+.period-tab.active{color:var(--gold);background:var(--gold-dim);border-color:rgba(232,184,75,.3)}
+.chart-wrap{position:relative;height:200px}
+.chart-wrap.tall{height:260px}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.compare-box{background:var(--surface2);border-radius:8px;padding:14px}
+.compare-box.practice{border-left:3px solid var(--practice)}
+.compare-box.match{border-left:3px solid var(--match)}
+.cmp-label{font-size:9px;color:var(--text3);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+.cmp-val{font-family:'DM Mono',monospace;font-size:26px;color:var(--text)}
+.cmp-sub{font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);margin-top:2px}
+
+/* ═══ MODAL ═══ */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-bg.open{display:flex}
+.modal{background:var(--surface2);border:1px solid var(--border2);border-radius:14px;padding:24px;min-width:300px;max-width:500px;width:90%}
+.modal h3{font-family:'DM Mono',monospace;font-size:11px;color:var(--text3);letter-spacing:3px;text-transform:uppercase;margin-bottom:16px;text-align:center}
+.score-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sc-btn{padding:13px;border-radius:8px;border:1.5px solid var(--border2);background:transparent;font-family:'DM Mono',monospace;font-size:14px;font-weight:500;cursor:pointer;transition:all .12s;color:var(--text)}
+.sc-btn:hover{transform:scale(1.06)}
+
+/* ═══ TARGET ZOOM MODAL ═══ */
+.zoom-modal-bg{display:none;position:fixed;inset:0;background:#0a0a0f;z-index:600;flex-direction:column}
+.zoom-modal-bg.open{display:flex}
+.zoom-modal-header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);flex-shrink:0;border-bottom:1px solid var(--border)}
+.zoom-modal-label{font-family:'DM Mono',monospace;font-size:11px;color:var(--gold);letter-spacing:2px}
+.zoom-modal-hint{font-family:'DM Mono',monospace;font-size:9px;color:var(--text3);letter-spacing:1px}
+.zoom-close-btn{font-family:'DM Mono',monospace;font-size:11px;color:var(--text3);background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:6px 14px;cursor:pointer;flex-shrink:0}
+.zoom-close-btn:hover{color:var(--text);border-color:var(--text3)}
+.zoom-viewport{flex:1;overflow:scroll;display:block;-webkit-overflow-scrolling:touch;position:relative;cursor:grab}
+.zoom-viewport:active{cursor:grabbing}
+#zoomCanvas{display:block;cursor:crosshair;border-radius:8px;touch-action:pan-x pan-y;margin:12px auto}
+.zoom-footer{flex-shrink:0;padding:10px 16px;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+.zoom-scale-bar{display:flex;align-items:center;gap:10px}
+.zoom-scale-label{font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);width:40px;text-align:right}
+.zoom-scale-slider{flex:1;accent-color:var(--gold)}
+.zoom-slots{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.zoom-slot{width:52px;height:52px;border-radius:8px;border:2px solid var(--border2);display:flex;align-items:center;justify-content:center;font-family:'DM Mono',monospace;font-size:15px;font-weight:700;position:relative;cursor:pointer;flex-shrink:0}
+.zoom-slot.active{border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,184,75,.25)}
+.zoom-slot .snum{position:absolute;top:2px;left:4px;font-size:8px;color:rgba(255,255,255,.35)}
+
+/* ═══ IMPORT ═══ */
+.import-area{border:2px dashed var(--border2);border-radius:10px;padding:30px;text-align:center;cursor:pointer;transition:all .15s;color:var(--text3);font-size:13px;margin-top:10px}
+.import-area:hover{border-color:var(--gold);color:var(--text2)}
+#importFile{display:none}
+
+/* Round break row */
+.round-break{display:flex;align-items:center;gap:8px;padding:5px 0;margin:2px 0}
+.round-break-line{flex:1;height:1px;background:var(--gold);opacity:.3}
+.round-break-label{font-family:"DM Mono",monospace;font-size:9px;color:var(--gold);opacity:.7;white-space:nowrap}
+.round-total-row{display:flex;justify-content:space-between;padding:4px 6px;background:var(--gold-dim);border-radius:4px;margin:2px 0}
+.round-total-label{font-family:"DM Mono",monospace;font-size:9px;color:var(--gold)}
+.round-total-val{font-family:"DM Mono",monospace;font-size:11px;color:var(--gold);font-weight:500}
+.end-dist-badge{font-size:8px;padding:1px 5px;border-radius:3px;background:rgba(78,143,232,.2);color:var(--blue);font-family:"DM Mono",monospace;margin-left:4px}
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--gold);color:#000;font-family:'DM Mono',monospace;font-size:11px;font-weight:500;padding:9px 20px;border-radius:8px;transition:transform .25s;z-index:1000;pointer-events:none;white-space:nowrap}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Round progress bar */
+.rp-end{width:20px;height:8px;border-radius:3px;background:var(--border);transition:background .2s}
+.rp-end.done{background:var(--gold)}
+.rp-end.done.match-dist{background:var(--blue)}
+.rp-sep{width:1px;height:8px;background:var(--border2);margin:0 2px;align-self:center}
+.rp-round-label{font-family:'DM Mono',monospace;font-size:8px;color:var(--text3);margin-right:4px;align-self:center}
+
+/* Round break in hist */
+.round-break{display:flex;align-items:center;gap:6px;padding:4px 0;margin:2px 0}
+.round-break-line{flex:1;height:1px;background:var(--gold);opacity:.3}
+.round-break-label{font-family:'DM Mono',monospace;font-size:9px;color:var(--gold)}
+.round-total-val{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;color:var(--gold)}
+.end-dist-badge{font-family:'DM Mono',monospace;font-size:8px;padding:1px 5px;border-radius:3px;background:rgba(78,143,232,.2);color:var(--blue);margin-left:4px}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-logo">🎯 ARCH<span>/</span>REC</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchView('record')">記録</button>
+    <button class="nav-tab" onclick="switchView('history')">履歴</button>
+    <button class="nav-tab" onclick="switchView('stats')">統計</button>
+  </div>
+  <div class="nav-actions">
+    <button class="nav-btn" onclick="exportAllData()">↓ エクスポート</button>
+    <label class="nav-btn" style="cursor:pointer">↑ インポート<input type="file" id="importFile" accept=".json" onchange="importData(event)"></label>
+  </div>
+</nav>
+
+<!-- ═══ RECORD VIEW ═══ -->
+<div class="view active" id="view-record">
+  <!-- Meta -->
+  <div class="meta-bar">
+    <div class="meta-field">
+      <label>DATE</label>
+      <input type="date" id="mDate" oninput="updateDayOfWeek()" style="-webkit-appearance:none;appearance:none">
+      <span id="mDayOfWeek" style="font-family:'DM Mono',monospace;font-size:11px;color:var(--gold);margin-top:3px;display:block"></span>
+    </div>
+    <div class="meta-field">
+      <label>TYPE</label>
+      <div class="type-toggle">
+        <button class="type-btn practice active" id="typeP" onclick="setType('practice')">練習</button>
+        <button class="type-btn match" id="typeM" onclick="setType('match')">試合</button>
+      </div>
+    </div>
+    <div class="meta-field" id="matchNameField" style="display:none">
+      <label>大会名</label>
+      <input type="text" id="mMatchName" placeholder="例：全日本選手権">
+    </div>
+    <div class="meta-field">
+      <label>DISTANCE</label>
+      <select id="mDist" onchange="onDistChange()">
+        <optgroup label="単距離">
+          <option>18m（室内）</option>
+          <option>30m</option>
+          <option>50m</option>
+          <option>70m</option>
+          <option>フィールド</option>
+        </optgroup>
+        <optgroup label="競技形式">
+          <option value="W1(50m+30m)">🏆 W1 — 50m+30m（72本）</option>
+          <option value="IN18(18mx2)">🏠 18m — 30本×2R（60本）</option>
+          <option value="30m1R">🎯 30m — 1R（36本）</option>
+        </optgroup>
+      </select>
+    </div>
+    <div class="meta-field">
+      <label>ROUND MODE</label>
+      <div class="type-toggle">
+        <button class="type-btn practice active" id="rmAuto" onclick="setRoundMode('auto')" title="6エンドで自動区切り">自動 6E</button>
+        <button class="type-btn match" id="rmManual" onclick="setRoundMode('manual')" title="手動でラウンドを区切る">手動</button>
+      </div>
+    </div>
+    <!-- フェーズ表示（複合競技選択時のみ） -->
+    <div class="meta-field" id="w1PhaseField" style="display:none">
+      <label id="phaseFieldLabel">PHASE</label>
+      <div id="w1PhaseIndicator" style="display:flex;gap:6px;align-items:center">
+        <span id="w1Phase50" style="font-family:'DM Mono',monospace;font-size:11px;padding:3px 10px;border-radius:12px;background:rgba(232,184,75,0.3);color:var(--gold);border:1px solid var(--gold)">R1</span>
+        <span style="color:var(--text3);font-size:10px">→</span>
+        <span id="w1Phase30" style="font-family:'DM Mono',monospace;font-size:11px;padding:3px 10px;border-radius:12px;color:var(--text3);border:1px solid var(--border2)">R2</span>
+      </div>
+    </div>
+    <div class="meta-field">
+      <label>WEATHER</label>
+      <select id="mWeather">
+        <option>🏠 室内</option><option>☀️ 晴れ</option><option>⛅ 曇り</option><option>🌧️ 雨</option><option>💨 強風</option>
+      </select>
+    </div>
+    <div class="meta-field">
+      <label>MENTAL</label>
+      <select id="mMental">
+        <option value="5">★★★★★</option><option value="4">★★★★☆</option><option value="3">★★★☆☆</option><option value="2">★★☆☆☆</option><option value="1">★☆☆☆☆</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="record-layout">
+    <!-- Target -->
+    <div class="target-card">
+      <div class="card-head">
+        <div class="card-label">TARGET FACE</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div id="w1DistBadge" style="display:none;font-family:'DM Mono',monospace;font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(78,143,232,0.2);color:var(--blue);border:1px solid rgba(78,143,232,0.4)"></div>
+          <div class="end-badge" id="endLabel">END #1</div>
+        </div>
+      </div>
+      <!-- ラウンド進捗バー -->
+      <div id="roundProgress" style="display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap"></div>
+      <!-- 記録済み矢の簡易サマリー -->
+      <div id="endArrowSummary" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:12px;min-height:36px"></div>
+      <button onclick="openZoomModal()" style="display:block;width:100%;padding:32px 16px;border-radius:14px;border:1.5px solid rgba(232,184,75,0.5);background:var(--gold-dim);color:var(--gold);font-family:'DM Mono',monospace;cursor:pointer;letter-spacing:1px;transition:all .2s;text-align:center" onmouseover="this.style.background='rgba(232,184,75,0.22)';this.style.borderColor='var(--gold)'" onmouseout="this.style.background='var(--gold-dim)';this.style.borderColor='rgba(232,184,75,0.5)'">
+        <div style="font-size:36px;margin-bottom:8px">🎯</div>
+        <div style="font-size:17px;font-weight:700">タップして記録</div>
+        <div style="font-size:10px;color:rgba(232,184,75,0.6);margin-top:6px;letter-spacing:2px">ピンチで拡大 · スクロールで移動</div>
+      </button>
+    </div>
+
+    <!-- Right -->
+    <div class="right-col">
+      <!-- Current end -->
+      <div class="end-card">
+        <div class="card-head"><div class="card-label">CURRENT END</div></div>
+        <div class="arrows-row" id="arrowsRow"></div>
+        <div class="score-row">
+          <div class="end-pts" id="endPts">0<small>pts</small></div>
+          <div class="end-meta-right" id="endMeta">avg —</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn danger" onclick="clearEnd()">CLEAR</button>
+          <button class="btn primary" onclick="saveEnd()">SAVE END →</button>
+        </div>
+        <div id="extraBtns" style="display:flex;gap:6px;margin-top:6px">
+          <button class="btn" id="distSwitchBtn" style="display:none;flex:1;font-size:9px" onclick="showDistSwitch()">📍 距離切替</button>
+          <button class="btn" id="roundBreakBtn" style="display:none;flex:1;font-size:9px;border-color:rgba(232,184,75,.4);color:var(--gold)" onclick="insertRoundBreak()">— ラウンド区切り</button>
+        </div>
+        <div id="distSwitchPanel" style="display:none;margin-top:8px;background:var(--surface2);border-radius:8px;padding:10px">
+          <div style="font-size:9px;color:var(--text3);letter-spacing:2px;margin-bottom:6px">次エンドの距離</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap" id="distSwitchButtons"></div>
+        </div>
+      </div>
+
+      <!-- Round summary -->
+      <div class="sum-card">
+        <div class="card-label">ROUND SUMMARY</div>
+        <div class="stats-grid">
+          <div class="stat"><div class="stat-l">TOTAL</div><div class="stat-v gold" id="rTotal">0</div></div>
+          <div class="stat"><div class="stat-l">ENDS</div><div class="stat-v" id="rEnds">0</div></div>
+          <div class="stat"><div class="stat-l">AVG/END</div><div class="stat-v" id="rAvg">—</div></div>
+          <div class="stat"><div class="stat-l">10+X</div><div class="stat-v" id="r10x">0</div></div>
+        </div>
+      </div>
+
+      <!-- End history -->
+      <div class="hist-card">
+        <div class="card-label" style="margin-bottom:10px">END HISTORY</div>
+        <div id="endHistList"><p style="color:var(--text3);font-size:11px;text-align:center;padding:16px 0">まだ記録がありません</p></div>
+      </div>
+
+      <!-- Export -->
+      <div class="export-card">
+        <div class="card-label">NOTION EXPORT</div>
+        <button class="btn-sm" onclick="genExport()" style="margin-top:8px">📋 テキスト生成</button>
+        <div class="export-out" id="exportOut">— ここに出力されます —</div>
+        <button class="btn-sm primary" onclick="copyExport()">コピー</button>
+        <button class="btn-sm" onclick="saveSession()" style="margin-top:6px;background:var(--surface2);border-color:var(--green);color:var(--green)">💾 セッション保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ HISTORY VIEW ═══ -->
+<div class="view" id="view-history">
+  <div class="hist-filters">
+    <div class="tag-filter">
+      <button class="tag-btn all active" id="fAll" onclick="setTagFilter('all')">すべて</button>
+      <button class="tag-btn practice" id="fPractice" onclick="setTagFilter('practice')">練習</button>
+      <button class="tag-btn match" id="fMatch" onclick="setTagFilter('match')">試合</button>
+    </div>
+    <select class="filter-select" id="fDist" onchange="renderHistory()">
+      <option value="">すべての距離</option>
+      <option>18m（室内）</option><option>30m</option><option>50m</option><option>70m</option><option>フィールド</option><option value="W1(50m+30m)">W1 50m+30m</option><option value="IN18(18mx2)">IN18 18m×2R</option><option value="30m1R">30m 1R</option>
+    </select>
+    <select class="filter-select" id="fSort" onchange="renderHistory()">
+      <option value="desc">新しい順</option>
+      <option value="asc">古い順</option>
+      <option value="score">スコア高順</option>
+    </select>
+    <button onclick="deleteAllSessions()" style="margin-left:auto;background:transparent;border:1px solid rgba(224,82,82,.35);border-radius:7px;color:var(--red);font-family:'DM Mono',monospace;font-size:10px;padding:6px 12px;cursor:pointer;letter-spacing:.5px" onmouseover="this.style.background='rgba(224,82,82,.1)'" onmouseout="this.style.background='transparent'">🗑 全削除</button>
+  </div>
+  <div class="sessions-list" id="sessionsList"></div>
+</div>
+
+<!-- ═══ STATS VIEW ═══ -->
+<div class="view" id="view-stats">
+  <div class="stats-layout">
+    <!-- Score trend -->
+    <div class="chart-card full">
+      <div class="chart-head">
+        <div class="card-label">SCORE TREND</div>
+        <div class="period-tabs">
+          <button class="period-tab active" onclick="setPeriod('week',this)">週</button>
+          <button class="period-tab" onclick="setPeriod('month',this)">月</button>
+          <button class="period-tab" onclick="setPeriod('year',this)">年</button>
+        </div>
+      </div>
+      <div class="chart-wrap tall"><canvas id="trendChart"></canvas></div>
+    </div>
+
+    <!-- Practice vs Match -->
+    <div class="chart-card">
+      <div class="chart-head"><div class="card-label">練習 vs 試合</div></div>
+      <div class="compare-grid">
+        <div class="compare-box practice">
+          <div class="cmp-label">PRACTICE</div>
+          <div class="cmp-val" id="cmpPracticeAvg">—</div>
+          <div class="cmp-sub" id="cmpPracticeN">0 sessions</div>
+        </div>
+        <div class="compare-box match">
+          <div class="cmp-label">MATCH</div>
+          <div class="cmp-val" id="cmpMatchAvg">—</div>
+          <div class="cmp-sub" id="cmpMatchN">0 sessions</div>
+        </div>
+      </div>
+      <div class="chart-wrap" style="margin-top:16px"><canvas id="compareChart"></canvas></div>
+    </div>
+
+    <!-- Avg per distance -->
+    <div class="chart-card">
+      <div class="chart-head"><div class="card-label">距離別平均</div></div>
+      <div class="chart-wrap"><canvas id="distChart"></canvas></div>
+    </div>
+
+    <!-- Zone distribution -->
+    <div class="chart-card">
+      <div class="chart-head"><div class="card-label">ゾーン分布</div></div>
+      <div class="chart-wrap"><canvas id="zoneChart"></canvas></div>
+    </div>
+
+    <!-- Mental vs Score -->
+    <div class="chart-card full">
+      <div class="chart-head"><div class="card-label">メンタルコンディション × スコア</div></div>
+      <div class="chart-wrap"><canvas id="mentalChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- Score modal -->
+<div class="modal-bg" id="scoreModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3>矢 #<span id="modalNum">1</span> — スコアを選択</h3>
+    <div class="score-btns" id="scoreBtns"></div>
+  </div>
+</div>
+
+<!-- Target zoom modal -->
+<div class="zoom-modal-bg" id="zoomModal">
+  <div class="zoom-modal-header">
+    <div>
+      <div class="zoom-modal-label" id="zoomLabel">END #1 — タップして記録</div>
+      <div class="zoom-modal-hint">ピンチ or スライダーで拡大縮小</div>
+    </div>
+    <button class="zoom-close-btn" onclick="closeZoomModal()">✕ 閉じる</button>
+  </div>
+  <div class="zoom-viewport" id="zoomViewport">
+    <canvas id="zoomCanvas"></canvas>
+  </div>
+  <div class="zoom-footer">
+    <div class="zoom-scale-bar">
+      <span class="zoom-scale-label" id="zoomScaleLabel">100%</span>
+      <input type="range" class="zoom-scale-slider" id="zoomScaleSlider" min="10" max="400" value="50" step="5" oninput="onZoomSlider(this.value)">
+      <button onclick="clearZoomActiveSlot()" style="font-family:'DM Mono',monospace;font-size:10px;padding:5px 12px;border-radius:6px;border:1px solid rgba(224,82,82,.5);background:transparent;color:var(--red);cursor:pointer;white-space:nowrap;flex-shrink:0">✕ クリア</button>
+    </div>
+    <div class="zoom-slots" id="zoomSlots"></div>
+    <button id="zoomSaveBtn" onclick="saveEnd();if(!editingEnd)closeZoomModal();" style="width:100%;padding:14px;border-radius:10px;border:none;background:var(--gold);color:#000;font-family:'DM Mono',monospace;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:1px;margin-top:2px;transition:background .15s" onmouseover="this.style.background='var(--gold2)'" onmouseout="this.style.background='var(--gold)'">✓ SAVE END</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════
+const SCORE_VAL={X:10,'10':10,'9':9,'8':8,'7':7,'6':6,'5':5,'4':4,'3':3,'2':2,'1':1,M:0};
+const ZONE_STYLE={
+  X: {bg:'#f5d000',fg:'#000'},
+  '10':{bg:'#f0c800',fg:'#000'},
+  '9': {bg:'#e8b800',fg:'#000'},
+  '8': {bg:'#e02020',fg:'#fff'},
+  '7': {bg:'#c81a1a',fg:'#fff'},
+  '6': {bg:'#2060c8',fg:'#fff'},
+  '5': {bg:'#1b4fa8',fg:'#fff'},
+  '4': {bg:'#222222',fg:'#fff'},
+  '3': {bg:'#1a1a1a',fg:'#fff'},
+  '2': {bg:'#f0f0f0',fg:'#333'},
+  '1': {bg:'#e8e8e8',fg:'#333'},
+  M:  {bg:'#f0f0f0',fg:'#333'},
+};
+
+let sessions=[];   // saved sessions
+let curType='practice';
+let curEnds=[];    // [{arrows, roundNum, distance, isBreak?}]
+let curArr=new Array(6).fill(null); // current end arrows
+let activeSlot=0;
+let trendPeriod='week';
+let histTagFilter='all';
+let roundMode='auto';   // 'auto'|'manual'
+let curRound=1;
+let curEndDist='';     // 現在エンドの距離（空=セッション距離を使用）
+let w1Phase='50m';    // W1競技の現在フェーズ
+let editingEnd=null;  // 編集中のエンドオブジェクト（nullなら新規）
+
+// Chart instances
+let trendC,cmpC,distC,zoneC,mentalC;
+
+function loadData(){
+  try{sessions=JSON.parse(localStorage.getItem('archery_sessions')||'[]')}catch{sessions=[]}
+}
+function saveData(){
+  localStorage.setItem('archery_sessions',JSON.stringify(sessions));
+}
+loadData();
+
+// ══════════════════════════════════════════════════
+// CANVAS
+// ══════════════════════════════════════════════════
+const canvas=document.getElementById('targetCanvas'); // HTMLから削除済みのためnull
+const ctx=canvas?canvas.getContext('2d'):null;
+
+// 18m系かどうか判定
+function is18mMode(){
+  const v=document.getElementById('mDist').value;
+  return v==='18m（室内）'||v==='IN18(18mx2)';
+}
+
+// 距離ごとの本数/エンドを返す（18m系・30m・50m・70m=3本、それ以外=6本）
+function getArrowsPerEnd(){
+  const v=document.getElementById('mDist').value;
+  const isPractice=curType==='practice';
+  if(v==='18m（室内）'||v==='IN18(18mx2)')return 3;
+  if(isPractice)return 6;
+  if(v==='30m'||v==='50m'||v==='70m'||v==='30m1R'||v==='W1(50m+30m)')return 3;
+  return 6;
+}
+
+function getEndsPerRound(){
+  const v=document.getElementById('mDist').value;
+  const isPractice=curType==='practice';
+  if(v==='18m（室内）'||v==='IN18(18mx2)')return 10;
+  if(!isPractice&&(v==='30m'||v==='50m'||v==='70m'||v==='30m1R'||v==='W1(50m+30m)'))return 12;
+  return 6;
+}
+
+function resizeCanvas(){
+  if(!canvas)return;
+  const w=canvas.parentElement.offsetWidth;
+  const h=is18mMode()?Math.round(w*3.2):w;
+  canvas.width=w;
+  canvas.height=h;
+  // CSSサイズも合わせることで楕円を防ぐ
+  canvas.style.width=w+'px';
+  canvas.style.height=h+'px';
+  drawTarget();
+}
+
+function drawDot(px,py,zone,alpha,highlight){
+  if(!ctx)return;
+  const W=canvas?canvas.width:zoomCanvas.width;
+  const r=Math.max(W*.022,8);
+  const s=ZONE_STYLE[zone]||ZONE_STYLE.M;
+  ctx.globalAlpha=alpha;
+  ctx.beginPath();ctx.arc(px,py,r,0,Math.PI*2);
+  ctx.fillStyle=highlight?'#fff':s.bg;ctx.fill();
+  ctx.strokeStyle=highlight?'#e8b84b':'rgba(0,0,0,.4)';
+  ctx.lineWidth=highlight?2.5:1;ctx.stroke();
+  ctx.fillStyle=highlight?'#000':s.fg;
+  ctx.font=`600 ${Math.max(W*.022,8)}px DM Mono`;
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(zone,px,py);
+  ctx.globalAlpha=1;
+}
+
+// ── 通常的（11ゾーン）を1つ描画 ──
+function drawSingleTarget(cx,cy,R){
+  ctx.fillStyle='#e8e8e8';
+  ctx.beginPath();ctx.arc(cx,cy,R*1.05,0,Math.PI*2);ctx.fill();
+
+  const ZONES=[
+    {label:'X',  fill:'#f5d000', border:'rgba(255,245,100,1.0)', lw:2.5},
+    {label:'10', fill:'#f0c800', border:'rgba(255,240,80,1.0)',  lw:2.5},
+    {label:'9',  fill:'#e8b800', border:'rgba(255,230,60,1.0)',  lw:2.5},
+    {label:'8',  fill:'#e02020', border:'rgba(255,120,120,1.0)', lw:2.2},
+    {label:'7',  fill:'#c81a1a', border:'rgba(255,120,120,1.0)', lw:2.2},
+    {label:'6',  fill:'#2060c8', border:'rgba(120,180,255,0.9)', lw:2.0},
+    {label:'5',  fill:'#1b4fa8', border:'rgba(120,180,255,0.9)', lw:2.0},
+    {label:'4',  fill:'#222222', border:'rgba(255,255,255,0.5)', lw:1.8},
+    {label:'3',  fill:'#1a1a1a', border:'rgba(255,255,255,0.5)', lw:1.8},
+    {label:'2',  fill:'#f0f0f0', border:'rgba(0,0,0,0.4)',       lw:1.8},
+    {label:'1',  fill:'#e8e8e8', border:'rgba(0,0,0,0.4)',       lw:1.8},
+  ];
+  const N=ZONES.length;
+  for(let i=N-1;i>=0;i--){
+    const z=ZONES[i];
+    const r=R*(i+1)/N;
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.fillStyle=z.fill;ctx.fill();
+    ctx.strokeStyle=z.border;ctx.lineWidth=z.lw;ctx.stroke();
+  }
+  const xr=R/N*0.4;
+  ctx.strokeStyle='rgba(0,0,0,0.5)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(cx-xr,cy);ctx.lineTo(cx+xr,cy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx,cy-xr);ctx.lineTo(cx,cy+xr);ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let i=N-1;i>=0;i--){
+    const z=ZONES[i];
+    const outerR=R*(i+1)/N;
+    const innerR=R*i/N;
+    const midR=(outerR+innerR)/2;
+    const zoneWidth=outerR-innerR;
+    // ラベルをゾーン帯の中央半径・水平右側に配置
+    const lx=cx+midR;
+    const ly=cy;
+    const fs=Math.min(zoneWidth*0.6,Math.max(R*0.055,6));
+    ctx.font=`700 ${fs}px DM Mono`;
+    const isYellow=i<=2,isRed=i>=3&&i<=4,isBlue=i>=5&&i<=6,isBlack=i>=7&&i<=8,isWhite=i>=9;
+    const fg=isYellow?'#000':isRed?'#fff':isBlue?'#fff':isBlack?'#fff':'#333';
+    const bg=isWhite?'rgba(0,0,0,0.1)':isBlack?'rgba(255,255,255,0.1)':'rgba(0,0,0,0.22)';
+    ctx.fillStyle=bg;ctx.fillRect(lx-fs*0.7,ly-fs*0.6,fs*1.4,fs*1.2);
+    ctx.fillStyle=fg;ctx.fillText(z.label,lx,ly);
+  }
+  ctx.strokeStyle='rgba(255,255,255,0.07)';ctx.lineWidth=.6;
+  ctx.beginPath();ctx.moveTo(cx,cy-R);ctx.lineTo(cx,cy+R);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.stroke();
+}
+
+// ── 18m用トリプル的（5ゾーン: 10-9-8-7-6）を1つ描画 ──
+function drawTripleTarget(cx,cy,R){
+  // 5ゾーン: 10,9,8,7,6（内→外、中心から）
+  const ZONES5=[
+    {label:'10', fill:'#f0c800', border:'rgba(255,240,80,1.0)',  lw:2.5},
+    {label:'9',  fill:'#e8b800', border:'rgba(255,230,60,1.0)',  lw:2.5},
+    {label:'8',  fill:'#e02020', border:'rgba(255,120,120,1.0)', lw:2.2},
+    {label:'7',  fill:'#c81a1a', border:'rgba(255,120,120,1.0)', lw:2.2},
+    {label:'6',  fill:'#2060c8', border:'rgba(120,180,255,0.9)', lw:2.0},
+  ];
+  const N=ZONES5.length;
+  for(let i=N-1;i>=0;i--){
+    const r=R*(i+1)/N;
+    ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.fillStyle=ZONES5[i].fill;ctx.fill();
+    ctx.strokeStyle=ZONES5[i].border;ctx.lineWidth=ZONES5[i].lw;ctx.stroke();
+  }
+  // 中心十字
+  const xr=R/N*0.5;
+  ctx.strokeStyle='rgba(0,0,0,0.4)';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(cx-xr,cy);ctx.lineTo(cx+xr,cy);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx,cy-xr);ctx.lineTo(cx,cy+xr);ctx.stroke();
+  // ラベル
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let i=N-1;i>=0;i--){
+    const outerR=R*(i+1)/N,innerR=R*i/N;
+    const midR=(outerR+innerR)/2;
+    const zoneWidth=outerR-innerR;
+    const lx=cx+midR,ly=cy;
+    const fs=Math.min(zoneWidth*0.6,Math.max(R*0.08,7));
+    ctx.font=`700 ${fs}px DM Mono`;
+    const isYellow=i<=1,isRed=i>=2&&i<=3;
+    const fg=isYellow?'#000':isRed?'#fff':'#fff';
+    const bg=isYellow?'rgba(0,0,0,0.18)':'rgba(0,0,0,0.25)';
+    ctx.fillStyle=bg;ctx.fillRect(lx-fs*0.7,ly-fs*0.6,fs*1.4,fs*1.2);
+    ctx.fillStyle=fg;ctx.fillText(ZONES5[i].label,lx,ly);
+  }
+  ctx.strokeStyle='rgba(255,255,255,0.08)';ctx.lineWidth=.6;
+  ctx.beginPath();ctx.moveTo(cx,cy-R);ctx.lineTo(cx,cy+R);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.stroke();
+}
+
+// 18m的の中心座標を返す [{cx,cy,R}×3]
+function getTripleCenters(){
+  if(!canvas)return [{cx:0,cy:0,R:1},{cx:0,cy:0,R:1},{cx:0,cy:0,R:1}];
+  const W=canvas.width,H=canvas.height;
+  const R=W/2*0.82;
+  const gap=H/3;
+  return [0,1,2].map(i=>({cx:W/2,cy:gap*(i+0.5),R}));
+}
+
+function drawTarget(){
+  if(!canvas||!ctx)return;
+  const W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  if(is18mMode()){
+    // 背景全体を白（Mゾーン）
+    ctx.fillStyle='#f0f0f0';ctx.fillRect(0,0,W,H);
+    const centers=getTripleCenters();
+    centers.forEach(({cx,cy,R},i)=>{
+      drawTripleTarget(cx,cy,R);
+      // 矢番号ラベル
+      const filled=curArr[i];
+      const isActive=i===activeSlot;
+      // 枠ハイライト（アクティブ的）
+      if(isActive){
+        ctx.strokeStyle='rgba(232,184,75,0.8)';ctx.lineWidth=3;
+        ctx.beginPath();ctx.arc(cx,cy,R*1.1,0,Math.PI*2);ctx.stroke();
+      }
+      // 記録済み矢ドット
+      if(filled){
+        const dpx=filled.ax!=null?filled.ax:filled.rx*R*2+cx-R;
+        const dpy=filled.ay!=null?filled.ay:filled.ry*R*2+cy-R;
+        drawDot(dpx,dpy,filled.zone,1,false);
+      }
+      // 的番号
+      ctx.font=`700 ${Math.max(R*0.14,10)}px DM Mono`;
+      ctx.fillStyle=isActive?'rgba(232,184,75,1)':'rgba(255,255,255,0.4)';
+      ctx.textAlign='left';ctx.textBaseline='top';
+      ctx.fillText(`${i+1}`,cx-R+4,cy-R+4);
+    });
+    // ゴースト：過去セッションの矢
+    sessions.slice(-2).forEach(s=>{
+      if(!s.is18m)return;
+      s.ends.forEach(e=>{
+        e.arrows.forEach((a,i)=>{
+          if(!a||a.rx==null)return;
+          const {cx,cy,R}=getTripleCenters()[i]||{};
+          if(!cx)return;
+          const px=a.rx*R*2+cx-R,py=a.ry*R*2+cy-R;
+          drawDot(px,py,a.zone,0.1,false);
+        });
+      });
+    });
+  } else {
+    // 通常的
+    const cx=W/2,cy=H/2,R=W/2-4;
+    ctx.fillStyle='#e8e8e8';ctx.fillRect(0,0,W,H);
+    drawSingleTarget(cx,cy,R);
+    // Mラベル
+    const fs=Math.max(W*0.028,10);
+    ctx.font=`700 ${fs}px DM Mono`;ctx.fillStyle='rgba(80,80,80,0.8)';
+    ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText('M',8,8);
+    // ゴースト
+    sessions.slice(-3).forEach(s=>{
+      s.ends.forEach(e=>{
+        e.arrows.forEach(a=>{if(a&&a.x!=null)drawDot(a.x*W,a.y*H,a.zone,.12,false);});
+      });
+    });
+    curEnds.forEach(e=>{
+      e.arrows.forEach(a=>{if(a&&a.x!=null)drawDot(a.x*W,a.y*H,a.zone,.4,false);});
+    });
+    curArr.forEach((a,i)=>{
+      if(a&&a.x!=null)drawDot(a.x*W,a.y*H,a.zone,1,i===activeSlot);
+    });
+  }
+}
+
+// 18m用：ゾーン判定（5ゾーン等間隔）
+function posToZone18m(ratio){
+  const s=1/5;
+  if(ratio>1.0)return'M';
+  if(ratio<=s)return'10';
+  if(ratio<=s*2)return'9';
+  if(ratio<=s*3)return'8';
+  if(ratio<=s*4)return'7';
+  return'6';
+}
+
+function posToZone(ratio){
+  const s=1/11;
+  if(ratio>1.0)return'M';
+  if(ratio<=s)return'X';
+  if(ratio<=s*2)return'10';
+  if(ratio<=s*3)return'9';
+  if(ratio<=s*4)return'8';
+  if(ratio<=s*5)return'7';
+  if(ratio<=s*6)return'6';
+  if(ratio<=s*7)return'5';
+  if(ratio<=s*8)return'4';
+  if(ratio<=s*9)return'3';
+  if(ratio<=s*10)return'2';
+  return'1';
+}
+
+function applyDoubleArrowRule(targetSlot,newArrow,centers){
+  const existing=curArr[targetSlot];
+  const existingVal=SCORE_VAL[existing.zone]||0;
+  const newVal=SCORE_VAL[newArrow.zone]||0;
+  if(existing.zone==='M'||newArrow.zone==='M'){
+    const scoredArrow=existing.zone==='M'?newArrow:existing;
+    const mArrow=existing.zone==='M'?existing:newArrow;
+    const emptySlot=[0,1,2].find(j=>j!==targetSlot&&!curArr[j]);
+    curArr[targetSlot]=scoredArrow;
+    if(emptySlot!=null){
+      curArr[emptySlot]=mArrow;
+      showToast(`M記録 → 的${emptySlot+1}へ（対象外）`);
+    } else {
+      showToast('M記録（2本目ルール対象外）');
+    }
+  } else {
+    const keeper=existingVal>=newVal?newArrow:existing;
+    const emptySlot=[0,1,2].find(j=>j!==targetSlot&&!curArr[j]);
+    curArr[targetSlot]=keeper;
+    if(emptySlot!=null){
+      const ec=centers[emptySlot];
+      curArr[emptySlot]={rx:-0.1,ry:0.5,ax:ec.cx-ec.R*1.15,ay:ec.cy,zone:'M'};
+      showToast(`⚠️ 同一的2本 → 高得点削除・M付与（的${emptySlot+1}）`);
+    } else {
+      showToast('⚠️ 同一的2本 → 高得点削除・M付与');
+    }
+  }
+  const nextEmpty=[0,1,2].find(j=>!curArr[j]);
+  activeSlot=nextEmpty!=null?nextEmpty:3;
+}
+
+// メインcanvasへの直接タップは拡大モーダルへ誘導（canvasは削除済みのためnoop）
+// openZoomModal()はHTMLのonclick属性から直接呼ばれる
+
+// ══════════════════════════════════════════════════
+// UI UPDATES
+// ══════════════════════════════════════════════════
+function updateSlots(){
+  const row=document.getElementById('arrowsRow');
+  row.innerHTML='';
+  const mode18=is18mMode();
+  const count=getArrowsPerEnd();
+  row.style.gridTemplateColumns=`repeat(${count},1fr)`;
+  for(let i=0;i<count;i++){
+    const d=document.createElement('div');
+    d.className='arr-slot'+(i===activeSlot?' active':'')+(curArr[i]?'':' empty');
+    const sn=document.createElement('span');sn.className='snum';
+    sn.textContent=mode18?`的${i+1}`:i+1;
+    const sv=document.createElement('span');sv.className='sval';
+    if(curArr[i]){
+      const s=ZONE_STYLE[curArr[i].zone]||ZONE_STYLE.M;
+      d.style.background=s.bg;d.style.borderColor='transparent';
+      sv.style.color=s.fg;sv.textContent=curArr[i].zone;
+    }else{sv.textContent='·';}
+    d.appendChild(sn);d.appendChild(sv);
+    d.onclick=()=>{activeSlot=i;updateSlots();drawTarget();};
+    d.ondblclick=()=>{curArr[i]=null;activeSlot=i;updateSlots();drawTarget();updateEndScore();};
+    row.appendChild(d);
+  }
+  // ボタン上のサマリーも更新
+  const summary=document.getElementById('endArrowSummary');
+  if(summary){
+    summary.innerHTML='';
+    for(let i=0;i<count;i++){
+      const dot=document.createElement('div');
+      dot.style.cssText='width:36px;height:36px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-family:\'DM Mono\',monospace;font-size:13px;font-weight:700;border:1.5px solid';
+      if(curArr[i]){
+        const s=ZONE_STYLE[curArr[i].zone]||ZONE_STYLE.M;
+        dot.style.background=s.bg;dot.style.color=s.fg;dot.style.borderColor='transparent';
+        dot.textContent=curArr[i].zone;
+      } else {
+        dot.style.background='var(--surface2)';dot.style.color='var(--text3)';
+        dot.style.borderColor=i===activeSlot?'var(--gold)':'var(--border)';
+        dot.textContent=mode18?`${i+1}`:'·';
+      }
+      summary.appendChild(dot);
+    }
+  }
+  updateEndScore();
+}
+
+function updateEndScore(){
+  const filled=curArr.filter(Boolean);
+  const total=filled.reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+  const avg=filled.length?(total/filled.length).toFixed(1):'—';
+  document.getElementById('endPts').innerHTML=`${total}<small>pts</small>`;
+  document.getElementById('endMeta').textContent=filled.length?`avg ${avg} / ${filled.length}本`:'avg —';
+}
+
+function updateRoundSummary(){
+  const all=curEnds.flatMap(e=>e.arrows.filter(Boolean));
+  const total=all.reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+  const tenx=all.filter(a=>a.zone==='X'||a.zone==='10').length;
+  const avg=curEnds.length?(total/curEnds.length).toFixed(1):'—';
+  document.getElementById('rTotal').textContent=total;
+  document.getElementById('rEnds').textContent=curEnds.length;
+  document.getElementById('rAvg').textContent=avg;
+  document.getElementById('r10x').textContent=tenx;
+}
+
+function updateEndHist(){
+  const el=document.getElementById('endHistList');
+  if(!curEnds.length){el.innerHTML='<p style="color:var(--text3);font-size:11px;text-align:center;padding:16px 0">まだ記録がありません</p>';return;}
+  el.innerHTML='';
+  const sessionDist=document.getElementById('mDist').value;
+  // 順番通り表示（新しい順ではなく時系列）
+  curEnds.forEach(end=>{
+    if(end.isBreak){
+      const br=document.createElement('div');
+      br.className='round-break';
+      br.innerHTML=`<div class="round-break-line"></div>
+        <div class="round-total-row" style="flex:none;display:flex;gap:12px;padding:3px 10px;background:var(--gold-dim);border-radius:4px">
+          <span class="round-break-label">R${end.roundNum} 完了</span>
+          <span class="round-total-val">${end.roundTotal} pts</span>
+        </div>
+        <div class="round-break-line"></div>`;
+      el.appendChild(br);
+      return;
+    }
+    const row=document.createElement('div');row.className='end-row';
+    row.title='タップして編集';
+    const total=end.arrows.filter(Boolean).reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+    const endDist=end.distance||sessionDist;
+    const showDistBadge=sessionDist==='W1(50m+30m)';
+
+    const en=document.createElement('div');en.className='e-num';
+    en.innerHTML=`R${end.roundNum}<br>E${end.num}`;
+    const ea=document.createElement('div');ea.className='e-arrows';
+    end.arrows.forEach(a=>{
+      const m=document.createElement('div');m.className='mini-arr';
+      if(a){const s=ZONE_STYLE[a.zone]||ZONE_STYLE.M;m.style.background=s.bg;m.style.color=s.fg;m.textContent=a.zone;}
+      else{m.style.background='var(--border)';m.textContent='·';}
+      ea.appendChild(m);
+    });
+    if(showDistBadge){
+      const db=document.createElement('span');db.className='end-dist-badge';db.textContent=endDist;
+      ea.appendChild(db);
+    }
+    const es=document.createElement('div');es.className='e-sum';es.textContent=total;
+    // 編集ボタン
+    const editBtn=document.createElement('button');
+    editBtn.textContent='✎';
+    editBtn.style.cssText='background:transparent;border:1px solid var(--border2);border-radius:5px;color:var(--text3);font-size:12px;padding:2px 7px;cursor:pointer;flex-shrink:0;margin-left:4px';
+    editBtn.onclick=(e)=>{e.stopPropagation();startEditEnd(end);};
+    row.append(en,ea,es,editBtn);
+    row.onclick=()=>startEditEnd(end);
+    el.appendChild(row);
+  });
+  // スクロールを一番下に
+  el.scrollTop=el.scrollHeight;
+}
+
+// ══════════════════════════════════════════════════
+// ACTIONS
+// ══════════════════════════════════════════════════
+function updateDayOfWeek(){
+  const val=document.getElementById('mDate').value;
+  const el=document.getElementById('mDayOfWeek');
+  if(!val||!el){return;}
+  const days=['日','月','火','水','木','金','土'];
+  // タイムゾーンずれを防ぐため日付文字列を直接パース
+  const [y,m,d]=val.split('-').map(Number);
+  const date=new Date(y,m-1,d);
+  el.textContent=days[date.getDay()];
+}
+
+function setType(t){
+  curType=t;
+  document.getElementById('typeP').className='type-btn practice'+(t==='practice'?' active':'');
+  document.getElementById('typeM').className='type-btn match'+(t==='match'?' active':'');
+  document.getElementById('matchNameField').style.display=t==='match'?'block':'none';
+}
+
+// ── END HISTORY 編集 ──
+function startEditEnd(end){
+  editingEnd=end;
+  // 既存エンドの矢データをcurArrに読み込む
+  const apEnd=end.arrows.length;
+  curArr=[...end.arrows];
+  activeSlot=curArr.findIndex(a=>!a);
+  if(activeSlot===-1)activeSlot=apEnd;
+  // 編集中バナー表示
+  document.getElementById('endLabel').innerHTML=
+    `<span style="color:var(--red);font-size:10px">✎ R${end.roundNum}-E${end.num} 編集中</span>`;
+  drawTarget();updateSlots();
+  showToast(`R${end.roundNum}-E${end.num} を編集中 / SAVE ENDで確定`);
+  // 拡大モーダルも開く
+  openZoomModal();
+}
+
+function cancelEdit(){
+  editingEnd=null;
+  curArr=new Array(getArrowsPerEnd()).fill(null);
+  activeSlot=0;
+  const endsInRound=curEnds.filter(e=>!e.isBreak&&e.roundNum===curRound).length;
+  document.getElementById('endLabel').textContent=`R${curRound} — E${endsInRound+1}`;
+  drawTarget();updateSlots();
+}
+
+// ── zoom クリアボタン ──
+function clearZoomActiveSlot(){
+  // 現在アクティブ、または最後の記録済みスロットをクリア
+  let targetSlot=activeSlot;
+  if(targetSlot>=curArr.length||!curArr[targetSlot]){
+    // アクティブが空 or 範囲外 → 直前の記録済みを探す
+    for(let i=curArr.length-1;i>=0;i--){
+      if(curArr[i]){targetSlot=i;break;}
+    }
+  }
+  if(!curArr[targetSlot]){showToast('クリアする記録がありません');return;}
+  curArr[targetSlot]=null;
+  // 削除したスロットにカーソルを移動（=1本前に戻る）
+  activeSlot=targetSlot;
+  drawTarget();updateSlots();
+  drawZoomTarget();updateZoomSlots();
+  showToast('クリアしました');
+}
+
+function saveEnd(){
+  const filled=curArr.filter(Boolean);
+  if(!filled.length){showToast('矢が記録されていません');return;}
+
+  // ── 編集モード：既存エンドを上書き ──
+  if(editingEnd){
+    editingEnd.arrows=[...curArr];
+    editingEnd=null;
+    curArr=new Array(getArrowsPerEnd()).fill(null);activeSlot=0;
+    updateSlots();drawTarget();updateRoundSummary();updateEndHist();updateRoundProgress();
+    const endsInRound=curEnds.filter(e=>!e.isBreak&&e.roundNum===curRound).length;
+    document.getElementById('endLabel').textContent=`R${curRound} — E${endsInRound+1}`;
+    closeZoomModal();
+    showToast('✅ 編集を保存しました');
+    return;
+  }
+  const dist=curEndDist||document.getElementById('mDist').value;
+  const realEnds=curEnds.filter(e=>!e.isBreak);
+  const endNum=realEnds.length+1;
+  const mode18=is18mMode();
+  const apEnd=getArrowsPerEnd();
+  curEnds.push({num:endNum,roundNum:curRound,distance:dist,arrows:[...curArr],is18m:mode18});
+  curArr=new Array(apEnd).fill(null);activeSlot=0;
+
+  const sessionDist=document.getElementById('mDist').value;
+  const isW1=sessionDist==='W1(50m+30m)';
+  const isIN18=sessionDist==='IN18(18mx2)';
+  const is18mDist=sessionDist==='18m（室内）';
+  const is30m1R=sessionDist==='30m1R';
+  const epRound=getEndsPerRound();
+  const endsInRound=curEnds.filter(e=>!e.isBreak&&e.roundNum===curRound).length;
+
+  if(mode18){
+    if(endsInRound>=epRound){
+      insertRoundBreakAuto();
+      showToast(`R${curRound-1}完了 → R${curRound}へ`);
+    }
+  } else if(isW1){
+    const phaseEnds=curEnds.filter(e=>!e.isBreak&&e.roundNum===1).length;
+    if(curRound===1&&phaseEnds>=12){
+      insertRoundBreakAuto();
+      w1Phase='R2';curEndDist='30m';
+      updateW1PhaseUI();updateDistSwitchPanel();
+      showToast('50m完了(36本) → 30mへ');
+    } else updateW1PhaseUI();
+    const badge=document.getElementById('w1DistBadge');
+    badge.style.display='block';
+    badge.textContent=w1Phase==='R2'?'30m':'50m';
+  } else if(isIN18){
+    const phaseEnds=curEnds.filter(e=>!e.isBreak&&e.roundNum===1).length;
+    if(curRound===1&&phaseEnds>=epRound){
+      insertRoundBreakAuto();
+      w1Phase='R2';curEndDist='18m（室内）';
+      updateW1PhaseUI();
+      showToast('R1完了 → R2へ');
+    } else updateW1PhaseUI();
+    const badge=document.getElementById('w1DistBadge');
+    badge.style.display='block';badge.textContent=`R${curRound}`;
+  } else if(is30m1R){
+    if(endsInRound>=epRound) showToast('✅ 30m 1R完了（36本）');
+  } else {
+    if(roundMode==='auto'&&endsInRound>=epRound) insertRoundBreakAuto();
+  }
+
+  updateSlots();drawTarget();updateRoundSummary();updateEndHist();updateRoundProgress();
+
+  const newEndsInRound=curEnds.filter(e=>!e.isBreak&&e.roundNum===curRound).length;
+  const arrowsPerEnd=mode18?3:6;
+  document.getElementById('endLabel').textContent=`R${curRound} — E${newEndsInRound+1}`;
+  document.getElementById('distSwitchBtn').style.display=(isW1&&!mode18)?'block':'none';
+  if(roundMode==='manual')document.getElementById('roundBreakBtn').style.display='block';
+  showToast(`End #${endNum} 保存（${filled.length}本）`);
+}
+
+function insertRoundBreak(){
+  if(!curEnds.filter(e=>!e.isBreak).length){showToast('エンドがありません');return;}
+  const endsInRound=curEnds.filter(e=>!e.isBreak&&e.roundNum===curRound);
+  if(!endsInRound.length){showToast('このラウンドにエンドがありません');return;}
+  const roundTotal=endsInRound.flatMap(e=>e.arrows.filter(Boolean)).reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+  curEnds.push({isBreak:true,roundNum:curRound,roundTotal});
+  curRound++;
+  const newEndsInRound=curEnds.filter(e=>!e.isBreak&&e.roundNum===curRound).length;
+  document.getElementById('endLabel').textContent=`R${curRound} — E${newEndsInRound+1}`;
+  updateEndHist();updateRoundSummary();updateRoundProgress();
+  showToast(`ラウンド${curRound-1}完了 → R${curRound}へ`);
+}
+
+function insertRoundBreakAuto(){
+  const endsInRound=curEnds.filter(e=>!e.isBreak&&e.roundNum===curRound);
+  const roundTotal=endsInRound.flatMap(e=>e.arrows.filter(Boolean)).reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+  curEnds.push({isBreak:true,roundNum:curRound,roundTotal,auto:true});
+  curRound++;
+}
+
+function clearEnd(){
+  const mode18=is18mMode();
+  curArr=new Array(mode18?3:6).fill(null);activeSlot=0;
+  updateSlots();drawTarget();
+}
+
+function setRoundMode(m){
+  roundMode=m;
+  document.getElementById('rmAuto').className='type-btn practice'+(m==='auto'?' active':'');
+  document.getElementById('rmManual').className='type-btn match'+(m==='manual'?' active':'');
+  document.getElementById('roundBreakBtn').style.display=(m==='manual'&&curEnds.filter(e=>!e.isBreak).length)?'block':'none';
+}
+
+// フェーズインジケータ更新（W1・IN18共通）
+function updateW1PhaseUI(){
+  const v=document.getElementById('mDist').value;
+  const isW1=v==='W1(50m+30m)';
+  const isIN18=v==='IN18(18mx2)';
+  if(!isW1&&!isIN18)return;
+  const s1=document.getElementById('w1Phase50');
+  const s2=document.getElementById('w1Phase30');
+  // ラベル設定
+  s1.textContent=isIN18?'R1 18m':' 50m';
+  s2.textContent=isIN18?'R2 18m':'30m';
+  document.getElementById('phaseFieldLabel').textContent=isIN18?'IN18 PHASE':'W1 PHASE';
+  const activeStyle='font-family:\'DM Mono\',monospace;font-size:11px;padding:3px 10px;border-radius:12px;background:rgba(232,184,75,0.3);color:var(--gold);border:1px solid var(--gold)';
+  const inactiveStyle='font-family:\'DM Mono\',monospace;font-size:11px;padding:3px 10px;border-radius:12px;color:var(--text3);border:1px solid var(--border2)';
+  const doneStyle='font-family:\'DM Mono\',monospace;font-size:11px;padding:3px 10px;border-radius:12px;background:rgba(78,143,232,0.2);color:var(--blue);border:1px solid var(--blue)';
+  if(curRound===1){s1.style.cssText=activeStyle;s2.style.cssText=inactiveStyle;}
+  else{s1.style.cssText=doneStyle;s2.style.cssText=activeStyle;}
+}
+
+// ラウンド進捗バー更新
+function updateRoundProgress(){
+  const bar=document.getElementById('roundProgress');
+  bar.innerHTML='';
+  const sessionDist=document.getElementById('mDist').value;
+  const isW1=sessionDist==='W1(50m+30m)';
+  const isIN18=sessionDist==='IN18(18mx2)';
+  const is18m=sessionDist==='18m（室内）';
+  const is30m1R=sessionDist==='30m1R';
+  const mode18=is18mMode();
+  const isCompound=isW1||isIN18||is18m||is30m1R||mode18;
+  const endsPerRound=getEndsPerRound();
+  const maxRounds=is30m1R?1:mode18?2:(isIN18||isW1)?2:curRound+(roundMode==='auto'?1:0);
+
+  for(let r=1;r<=Math.max(curRound,maxRounds);r++){
+    const lbl=document.createElement('span');
+    lbl.className='rp-round-label';
+    if(isW1) lbl.textContent=r===1?'50m':'30m';
+    else if(isIN18) lbl.textContent=`R${r}`;
+    else lbl.textContent=`R${r}`;
+    bar.appendChild(lbl);
+    const endsInR=curEnds.filter(e=>!e.isBreak&&e.roundNum===r);
+    for(let i=0;i<endsPerRound;i++){
+      const dot=document.createElement('div');
+      dot.className='rp-end'+(endsInR[i]?' done':'');
+      if(endsInR[i]&&isW1&&endsInR[i].distance==='30m')dot.classList.add('match-dist');
+      if(endsInR[i]&&isIN18&&r===2)dot.classList.add('match-dist');
+      bar.appendChild(dot);
+    }
+    if(r<Math.max(curRound,maxRounds)){
+      const sep=document.createElement('div');sep.className='rp-sep';bar.appendChild(sep);
+    }
+  }
+}
+
+function onDistChange(){
+  const v=document.getElementById('mDist').value;
+  curEndDist='';
+  const isW1=v==='W1(50m+30m)';
+  const isIN18=v==='IN18(18mx2)';
+  const is30m1R=v==='30m1R';
+  w1Phase='R1';
+  if(isW1){curEndDist='50m';}
+  if(isIN18){curEndDist='18m（室内）';}
+  if(is30m1R){curEndDist='30m';}
+  curArr=new Array(getArrowsPerEnd()).fill(null);activeSlot=0;
+  document.getElementById('w1PhaseField').style.display=(isW1||isIN18)?'block':'none';
+  document.getElementById('distSwitchBtn').style.display='none';
+  updateDistSwitchPanel();
+  updateW1PhaseUI();
+  resizeCanvas(); // 18m↔通常でcanvas高さを変更
+  updateSlots();
+  updateRoundProgress();
+}
+
+function showDistSwitch(){
+  const panel=document.getElementById('distSwitchPanel');
+  panel.style.display=panel.style.display==='none'?'block':'none';
+}
+
+function updateDistSwitchPanel(){
+  const sessionDist=document.getElementById('mDist').value;
+  const btns=document.getElementById('distSwitchButtons');
+  btns.innerHTML='';
+  let opts=[];
+  if(sessionDist==='W1(50m+30m)'){opts=['50m','30m'];}
+  else{opts=['18m（室内）','30m','50m','70m','フィールド'];}
+  opts.forEach(d=>{
+    const b=document.createElement('button');
+    b.className='btn'+(curEndDist===d||(!curEndDist&&d===sessionDist)?' primary':'');
+    b.style.cssText='padding:5px 10px;font-size:10px;flex:none';
+    b.textContent=d.replace('（室内）','');
+    b.onclick=()=>{curEndDist=d;updateDistSwitchPanel();document.getElementById('distSwitchPanel').style.display='none';showToast('次エンド: '+d);};
+    btns.appendChild(b);
+  });
+}
+
+function saveSession(){
+  const realEnds=curEnds.filter(e=>!e.isBreak);
+  if(!realEnds.length){showToast('エンドがありません');return;}
+  const allArr=realEnds.flatMap(e=>e.arrows.filter(Boolean));
+  const total=allArr.reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+  const sessionDist=document.getElementById('mDist').value;
+  // ラウンドごとの小計を計算
+  const roundSummaries=[];
+  for(let r=1;r<=curRound;r++){
+    const re=realEnds.filter(e=>e.roundNum===r);
+    if(!re.length)continue;
+    const rt=re.flatMap(e=>e.arrows.filter(Boolean)).reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+    roundSummaries.push({round:r,total:rt,endCount:re.length});
+  }
+  const session={
+    id:Date.now(),
+    date:document.getElementById('mDate').value||new Date().toISOString().split('T')[0],
+    type:curType,
+    matchName:curType==='match'?document.getElementById('mMatchName').value:'',
+    distance:sessionDist,
+    weather:document.getElementById('mWeather').value,
+    mental:parseInt(document.getElementById('mMental').value),
+    roundMode,
+    ends:curEnds.map(e=>e.isBreak
+      ? {isBreak:true,roundNum:e.roundNum,roundTotal:e.roundTotal}
+      : {num:e.num,roundNum:e.roundNum,distance:e.distance||sessionDist,
+         arrows:e.arrows.map(a=>a?{zone:a.zone,x:a.x,y:a.y}:null)}),
+    roundSummaries,
+    total,
+    arrowCount:allArr.length,
+    endCount:realEnds.length,
+  };
+  sessions.push(session);
+  saveData();
+  // reset
+  curEnds=[];curArr=new Array(getArrowsPerEnd()).fill(null);activeSlot=0;
+  curRound=1;curEndDist='';w1Phase='50m';
+  updateSlots();drawTarget();updateRoundSummary();updateEndHist();updateRoundProgress();
+  document.getElementById('endLabel').textContent='R1 — E1';
+  document.getElementById('exportOut').textContent='— ここに出力されます —';
+  document.getElementById('distSwitchBtn').style.display='none';
+  document.getElementById('roundBreakBtn').style.display='none';
+  document.getElementById('w1DistBadge').style.display='none';
+  showToast('セッションを保存しました！');
+}
+
+// ══════════════════════════════════════════════════
+// EXPORT / IMPORT
+// ══════════════════════════════════════════════════
+function genExport(){
+  const realEnds=curEnds.filter(e=>!e.isBreak);
+  const all=realEnds.flatMap(e=>e.arrows.filter(Boolean));
+  const total=all.reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+  const date=document.getElementById('mDate').value||'—';
+  const dist=document.getElementById('mDist').value;
+  const weather=document.getElementById('mWeather').value;
+  const mental=document.getElementById('mMental').value;
+  const type=curType==='match'?`🏆 試合: ${document.getElementById('mMatchName').value||'未設定'}`:'🎯 練習';
+  let lines=[
+    type,
+    `📅 ${date}  📍 ${dist}  ${weather}  メンタル: ${'★'.repeat(parseInt(mental))}`,
+    '─'.repeat(42),
+  ];
+  curEnds.forEach(end=>{
+    if(end.isBreak){
+      lines.push(`${'─'.repeat(18)} R${end.roundNum} 小計: ${end.roundTotal} ${'─'.repeat(18)}`);
+      return;
+    }
+    const sc=end.arrows.map(a=>a?a.zone.padStart(2):' -').join(' ');
+    const sum=end.arrows.filter(Boolean).reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+    const distTag=dist==='W1(50m+30m)'?` [${end.distance}]`:'';
+    lines.push(`R${end.roundNum} E${String(end.num).padStart(2,'0')}${distTag}: ${sc}  = ${sum}`);
+  });
+  lines.push('─'.repeat(42));
+  // W1の場合は距離別小計も出力
+  if(dist==='W1(50m+30m)'){
+    const t50=realEnds.filter(e=>e.distance==='50m').flatMap(e=>e.arrows.filter(Boolean)).reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+    const t30=realEnds.filter(e=>e.distance==='30m').flatMap(e=>e.arrows.filter(Boolean)).reduce((s,a)=>s+SCORE_VAL[a.zone],0);
+    lines.push(`50m: ${t50}  +  30m: ${t30}  =  TOTAL: ${total}`);
+  } else {
+    lines.push(`TOTAL: ${total}  /  ${realEnds.length} ends  /  ${all.length} arrows`);
+  }
+  document.getElementById('exportOut').textContent=lines.join('\n');
+  showToast('テキスト生成完了');
+}
+
+function copyExport(){
+  const t=document.getElementById('exportOut').textContent;
+  if(t.startsWith('—')){showToast('先にテキストを生成してください');return;}
+  navigator.clipboard.writeText(t).then(()=>showToast('コピーしました！'));
+}
+
+function exportAllData(){
+  const blob=new Blob([JSON.stringify({version:1,sessions},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`archery_${new Date().toISOString().split('T')[0]}.json`;a.click();
+  showToast('エクスポートしました');
+}
+
+function importData(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      const data=JSON.parse(ev.target.result);
+      if(data.sessions){
+        sessions=[...sessions,...data.sessions];
+        // deduplicate by id
+        const seen=new Set();sessions=sessions.filter(s=>{if(seen.has(s.id))return false;seen.add(s.id);return true;});
+        saveData();renderHistory();renderStats();showToast(`${data.sessions.length}件インポートしました`);
+      }
+    }catch{showToast('インポートに失敗しました');}
+    e.target.value='';
+  };
+  reader.readAsText(file);
+}
+
+// ══════════════════════════════════════════════════
+// HISTORY VIEW
+// ══════════════════════════════════════════════════
+let histTagF='all';
+function setTagFilter(t){
+  histTagF=t;
+  ['all','practice','match'].forEach(x=>{
+    document.getElementById('f'+x.charAt(0).toUpperCase()+x.slice(1)).className='tag-btn '+x+(x===t?' active':'');
+  });
+  renderHistory();
+}
+
+function renderHistory(){
+  const list=document.getElementById('sessionsList');
+  const dist=document.getElementById('fDist').value;
+  const sort=document.getElementById('fSort').value;
+  let data=[...sessions];
+  if(histTagF!=='all')data=data.filter(s=>s.type===histTagF);
+  if(dist)data=data.filter(s=>s.distance===dist);
+  if(sort==='asc')data.sort((a,b)=>a.date.localeCompare(b.date));
+  else if(sort==='score')data.sort((a,b)=>b.total-a.total);
+  else data.sort((a,b)=>b.date.localeCompare(a.date));
+
+  if(!data.length){list.innerHTML='<div class="empty-state">記録がありません</div>';return;}
+  list.innerHTML='';
+  data.forEach(s=>{
+    const card=document.createElement('div');card.className='session-card';
+    const realEnds=s.ends?s.ends.filter(e=>!e.isBreak):[];
+    const endCount=s.endCount||realEnds.length;
+    const avg=endCount?(s.total/endCount).toFixed(1):'—';
+    const mn=s.type==='match'&&s.matchName?`<span class="sc-title">${s.matchName}</span>`:'';
+    // ラウンド小計バー
+    let roundBar='';
+    if(s.roundSummaries&&s.roundSummaries.length>1){
+      roundBar=`<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">`;
+      s.roundSummaries.forEach(r=>{
+        roundBar+=`<div style="font-family:'DM Mono',monospace;font-size:10px;background:var(--surface2);padding:3px 8px;border-radius:4px;border:1px solid var(--border2)">R${r.round}: <span style="color:var(--gold)">${r.total}</span></div>`;
+      });
+      roundBar+=`</div>`;
+    }
+    // W1: 距離別小計
+    let w1bar='';
+    if(s.distance==='W1(50m+30m)'&&s.ends){
+      const t50=s.ends.filter(e=>!e.isBreak&&e.distance==='50m').flatMap(e=>e.arrows.filter(Boolean)).reduce((a,x)=>a+SCORE_VAL[x.zone],0);
+      const t30=s.ends.filter(e=>!e.isBreak&&e.distance==='30m').flatMap(e=>e.arrows.filter(Boolean)).reduce((a,x)=>a+SCORE_VAL[x.zone],0);
+      w1bar=`<div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);margin-top:6px">50m: <span style="color:var(--text)">${t50}</span>  +  30m: <span style="color:var(--text)">${t30}</span></div>`;
+    }
+    card.innerHTML=`
+      <div class="sc-head">
+        <span class="sc-date">${s.date}</span>
+        <span class="sc-tag ${s.type}">${s.type==='match'?'試合':'練習'}</span>
+        ${mn}
+        <span class="sc-dist">${s.distance}</span>
+        <button onclick="deleteSession(${s.id},event)" style="margin-left:auto;background:transparent;border:1px solid rgba(224,82,82,.35);border-radius:6px;color:var(--red);font-family:'DM Mono',monospace;font-size:10px;padding:3px 10px;cursor:pointer;flex-shrink:0" onmouseover="this.style.background='rgba(224,82,82,.12)'" onmouseout="this.style.background='transparent'">🗑 削除</button>
+      </div>
+      <div class="sc-stats">
+        <div class="sc-stat"><strong>${s.total}</strong>TOTAL</div>
+        <div class="sc-stat"><strong>${endCount}</strong>ENDS</div>
+        <div class="sc-stat"><strong>${avg}</strong>AVG/END</div>
+        <div class="sc-stat"><strong>${s.weather}</strong>WEATHER</div>
+        <div class="sc-stat"><strong>${'★'.repeat(s.mental||3)}</strong>MENTAL</div>
+      </div>
+      ${roundBar}${w1bar}`;
+    list.appendChild(card);
+  });
+}
+
+function deleteSession(id,e){
+  e.stopPropagation();
+  if(!confirm('このセッションを削除しますか？\nこの操作は取り消せません。'))return;
+  sessions=sessions.filter(s=>s.id!==id);
+  saveData();
+  renderHistory();
+  renderStats();
+  showToast('セッションを削除しました');
+}
+
+function deleteAllSessions(){
+  if(!sessions.length){showToast('削除する記録がありません');return;}
+  if(!confirm(`全${sessions.length}件のセッションを削除しますか？\nこの操作は取り消せません。`))return;
+  sessions=[];
+  saveData();
+  renderHistory();
+  renderStats();
+  showToast('すべてのセッションを削除しました');
+}
+
+// ══════════════════════════════════════════════════
+// STATS VIEW
+// ══════════════════════════════════════════════════
+const CHART_DEFAULTS={
+  color:'#dde2f0',
+  grid:'rgba(255,255,255,0.04)',
+  tick:'rgba(255,255,255,0.25)',
+};
+
+function setPeriod(p,el){
+  trendPeriod=p;
+  document.querySelectorAll('.period-tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderTrend();
+}
+
+function renderStats(){
+  renderTrend();renderCompare();renderDist();renderZone();renderMental();
+}
+
+function groupByPeriod(sessions,period){
+  const map={};
+  sessions.forEach(s=>{
+    let key;
+    const d=new Date(s.date);
+    if(period==='week'){
+      const mon=new Date(d);mon.setDate(d.getDate()-d.getDay()+1);
+      key=mon.toISOString().split('T')[0];
+    }else if(period==='month'){
+      key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    }else{
+      key=`${d.getFullYear()}`;
+    }
+    if(!map[key])map[key]=[];
+    map[key].push(s);
+  });
+  return map;
+}
+
+function renderTrend(){
+  if(!sessions.length){if(trendC)trendC.destroy();return;}
+  const groups=groupByPeriod(sessions,trendPeriod);
+  const keys=Object.keys(groups).sort();
+  const practiceAvgs=keys.map(k=>{
+    const ps=groups[k].filter(s=>s.type==='practice');
+    return ps.length?+(ps.reduce((a,s)=>a+s.total/s.endCount,0)/ps.length).toFixed(1):null;
+  });
+  const matchAvgs=keys.map(k=>{
+    const ms=groups[k].filter(s=>s.type==='match');
+    return ms.length?+(ms.reduce((a,s)=>a+s.total/s.endCount,0)/ms.length).toFixed(1):null;
+  });
+  const labels=keys.map(k=>{
+    if(trendPeriod==='week')return k.slice(5);
+    if(trendPeriod==='month')return k.slice(5)+'月';
+    return k+'年';
+  });
+  if(trendC)trendC.destroy();
+  trendC=new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        {label:'練習 avg/end',data:practiceAvgs,borderColor:'#4e8fe8',backgroundColor:'rgba(78,143,232,.1)',tension:.4,spanGaps:true,pointRadius:4,pointBackgroundColor:'#4e8fe8'},
+        {label:'試合 avg/end',data:matchAvgs,borderColor:'#e05252',backgroundColor:'rgba(224,82,82,.1)',tension:.4,spanGaps:true,pointRadius:5,pointBackgroundColor:'#e05252'},
+      ]
+    },
+    options:chartOpts()
+  });
+}
+
+function renderCompare(){
+  const pr=sessions.filter(s=>s.type==='practice');
+  const ma=sessions.filter(s=>s.type==='match');
+  const pAvg=pr.length?+(pr.reduce((a,s)=>a+s.total/s.endCount,0)/pr.length).toFixed(1):null;
+  const mAvg=ma.length?+(ma.reduce((a,s)=>a+s.total/s.endCount,0)/ma.length).toFixed(1):null;
+  document.getElementById('cmpPracticeAvg').textContent=pAvg||'—';
+  document.getElementById('cmpPracticeN').textContent=`${pr.length} sessions`;
+  document.getElementById('cmpMatchAvg').textContent=mAvg||'—';
+  document.getElementById('cmpMatchN').textContent=`${ma.length} sessions`;
+
+  if(cmpC)cmpC.destroy();
+  if(!sessions.length)return;
+  // scatter: date vs avg/end colored by type
+  const prPts=pr.map(s=>({x:new Date(s.date).getTime(),y:+(s.total/s.endCount).toFixed(1)}));
+  const maPts=ma.map(s=>({x:new Date(s.date).getTime(),y:+(s.total/s.endCount).toFixed(1)}));
+  cmpC=new Chart(document.getElementById('compareChart'),{
+    type:'scatter',
+    data:{datasets:[
+      {label:'練習',data:prPts,backgroundColor:'rgba(78,143,232,.7)',pointRadius:5},
+      {label:'試合',data:maPts,backgroundColor:'rgba(224,82,82,.85)',pointRadius:7,pointStyle:'star'},
+    ]},
+    options:{...chartOpts(),scales:{x:{...scaleOpts(),type:'time',time:{unit:'month'},ticks:{color:CHART_DEFAULTS.tick,font:{family:'DM Mono',size:9}}},y:{...scaleOpts()}}}
+  });
+}
+
+function renderDist(){
+  const dists=['18m（室内）','30m','50m','70m','フィールド','W1(50m+30m)','IN18(18mx2)','30m1R'];
+  const labels=['18m','30m','50m','70m','FLD','W1','IN18','30m1R'];
+  const colors=['rgba(232,184,75,.7)','rgba(78,143,232,.7)','rgba(78,196,138,.7)','rgba(224,82,82,.7)','rgba(160,100,220,.7)','rgba(232,140,78,.7)','rgba(100,210,200,.7)','rgba(200,160,80,.7)'];
+  const avgs=dists.map(d=>{
+    const ss=sessions.filter(s=>s.distance===d);
+    return ss.length?+(ss.reduce((a,s)=>a+s.total/s.endCount,0)/ss.length).toFixed(1):null;
+  });
+  if(distC)distC.destroy();
+  distC=new Chart(document.getElementById('distChart'),{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{label:'avg/end',data:avgs,backgroundColor:colors,borderRadius:6}]
+    },
+    options:chartOpts()
+  });
+}
+
+function renderZone(){
+  const zones=['X','10','9','8','7','6','5','4','3','2','1','M'];
+  const all=sessions.flatMap(s=>s.ends.flatMap(e=>e.arrows.filter(Boolean)));
+  const counts=zones.map(z=>all.filter(a=>a.zone===z).length);
+  if(zoneC)zoneC.destroy();
+  zoneC=new Chart(document.getElementById('zoneChart'),{
+    type:'doughnut',
+    data:{
+      labels:zones,
+      datasets:[{data:counts,backgroundColor:['#e8b84b','#e8b84b','#c0392b','#c0392b','#2980b9','#2980b9','#2980b9','#1a1a2e','#1a1a2e','#1a1a2e','#1a1a2e','#222'],borderWidth:0,hoverOffset:6}]
+    },
+    options:{plugins:{legend:{labels:{color:CHART_DEFAULTS.color,font:{family:'DM Mono',size:10},boxWidth:12}}},maintainAspectRatio:false}
+  });
+}
+
+function renderMental(){
+  const pts=[1,2,3,4,5].map(m=>{
+    const ss=sessions.filter(s=>(s.mental||3)===m);
+    return {x:m,y:ss.length?+(ss.reduce((a,s)=>a+s.total/s.endCount,0)/ss.length).toFixed(1):null};
+  }).filter(p=>p.y!==null);
+  if(mentalC)mentalC.destroy();
+  if(!pts.length)return;
+  mentalC=new Chart(document.getElementById('mentalChart'),{
+    type:'bar',
+    data:{
+      labels:pts.map(p=>'★'.repeat(p.x)),
+      datasets:[{label:'avg/end',data:pts.map(p=>p.y),backgroundColor:'rgba(232,184,75,.65)',borderRadius:6}]
+    },
+    options:chartOpts()
+  });
+}
+
+function chartOpts(){
+  return{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:CHART_DEFAULTS.color,font:{family:'DM Mono',size:10},boxWidth:12}}},
+    scales:{x:scaleOpts(),y:scaleOpts()}
+  };
+}
+function scaleOpts(){
+  return{grid:{color:CHART_DEFAULTS.grid},ticks:{color:CHART_DEFAULTS.tick,font:{family:'DM Mono',size:9}}};
+}
+
+// ══════════════════════════════════════════════════
+// NAV
+// ══════════════════════════════════════════════════
+function switchView(v){
+  document.querySelectorAll('.view').forEach(el=>el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el=>el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.nav-tab').forEach(el=>{if(el.textContent.includes({record:'記録',history:'履歴',stats:'統計'}[v]))el.classList.add('active');});
+  if(v==='history')renderHistory();
+  if(v==='stats')renderStats();
+}
+
+function closeModal(){document.getElementById('scoreModal').classList.remove('open');}
+
+function showToast(msg){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ══════════════════════════════════════════════════
+// ZOOM MODAL
+// ══════════════════════════════════════════════════
+const zoomCanvas=document.getElementById('zoomCanvas');
+const zctx=zoomCanvas.getContext('2d');
+var zoomScale=1.0;  // varでホイスト（oninputからの参照より前に宣言される）
+let pinchStartDist=0;
+let pinchStartScale=1.0;
+
+function openZoomModal(){
+  const modal=document.getElementById('zoomModal');
+  modal.classList.add('open');
+  zoomScale=0.5;
+  applyZoomScale();
+  buildZoomCanvas();
+  drawZoomTarget();
+  updateZoomSlots();
+  updateZoomLabel();
+}
+
+function closeZoomModal(){
+  document.getElementById('zoomModal').classList.remove('open');
+}
+
+function buildZoomCanvas(){
+  // ベースサイズ：画面幅いっぱい（最低でも画面幅、最大制限なし）
+  const baseSize=Math.max(window.innerWidth,window.screen.width);
+  const mode18=is18mMode();
+  zoomCanvas.width=baseSize;
+  zoomCanvas.height=mode18?Math.round(baseSize*3.2):baseSize;
+}
+
+function applyZoomScale(){
+  const baseSize=Math.max(window.innerWidth,window.screen.width);
+  const mode18=is18mMode();
+  const w=Math.round(baseSize*zoomScale);
+  const h=mode18?Math.round(w*3.2):w;
+  zoomCanvas.style.width=w+'px';
+  zoomCanvas.style.height=h+'px';
+  document.getElementById('zoomScaleLabel').textContent=Math.round(zoomScale*100)+'%';
+  document.getElementById('zoomScaleSlider').value=Math.round(zoomScale*100);
+}
+
+function onZoomSlider(val){
+  zoomScale=val/100;
+  applyZoomScale();
+}
+
+function updateZoomLabel(){
+  const btn=document.getElementById('zoomSaveBtn');
+  if(editingEnd){
+    document.getElementById('zoomLabel').textContent=
+      `✎ R${editingEnd.roundNum}-E${editingEnd.num} 編集中`;
+    if(btn)btn.textContent='✓ 編集を保存';
+    return;
+  }
+  const endsInRound=curEnds.filter(e=>!e.isBreak&&e.roundNum===curRound).length;
+  document.getElementById('zoomLabel').textContent=`R${curRound} — E${endsInRound+1} / タップして記録`;
+  if(btn)btn.textContent='✓ SAVE END';
+}
+
+// ── ピンチズーム（中心点基準） ──
+let pinchCenterX=0,pinchCenterY=0;
+let isPinching=false;
+let pinchEndTime=0;
+
+zoomCanvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===2){
+    isPinching=true;
+    pinchStartDist=Math.hypot(
+      e.touches[0].clientX-e.touches[1].clientX,
+      e.touches[0].clientY-e.touches[1].clientY
+    );
+    pinchStartScale=zoomScale;
+    pinchCenterX=(e.touches[0].clientX+e.touches[1].clientX)/2;
+    pinchCenterY=(e.touches[0].clientY+e.touches[1].clientY)/2;
+    e.preventDefault();
+  }
+},{passive:false});
+
+zoomCanvas.addEventListener('touchend',e=>{
+  if(isPinching&&e.touches.length<2){
+    isPinching=false;
+    pinchEndTime=Date.now(); // ピンチ終了時刻を記録
+  }
+},{passive:true});
+
+zoomCanvas.addEventListener('touchmove',e=>{
+  if(e.touches.length===2){
+    const d=Math.hypot(
+      e.touches[0].clientX-e.touches[1].clientX,
+      e.touches[0].clientY-e.touches[1].clientY
+    );
+    const newScale=Math.min(4,Math.max(0.1,pinchStartScale*(d/pinchStartDist)));
+
+    // スケール変更前のスクロール位置とcanvasサイズを記録
+    const vp=document.getElementById('zoomViewport');
+    const oldW=zoomCanvas.offsetWidth;
+    const oldH=zoomCanvas.offsetHeight;
+
+    // ピンチ中心点のviewport内相対位置
+    const vpRect=vp.getBoundingClientRect();
+    const cx=pinchCenterX-vpRect.left+vp.scrollLeft;
+    const cy=pinchCenterY-vpRect.top+vp.scrollTop;
+
+    zoomScale=newScale;
+    applyZoomScale();
+
+    const newW=zoomCanvas.offsetWidth;
+    const newH=zoomCanvas.offsetHeight;
+
+    vp.scrollLeft=cx*(newW/oldW)-(pinchCenterX-vpRect.left);
+    vp.scrollTop =cy*(newH/oldH)-(pinchCenterY-vpRect.top);
+
+    e.preventDefault();
+  }
+},{passive:false});
+
+// マウスホイールでもズーム
+document.getElementById('zoomViewport').addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.metaKey){
+    // ピンチ相当（トラックパッド）
+    zoomScale=Math.min(4,Math.max(0.1,zoomScale*(e.deltaY<0?1.1:0.9)));
+    applyZoomScale();
+    e.preventDefault();
+  }
+},{passive:false});
+
+function drawZoomTarget(){
+  const W=zoomCanvas.width,H=zoomCanvas.height;
+  zctx.clearRect(0,0,W,H);
+
+  if(is18mMode()){
+    zctx.fillStyle='#f0f0f0';zctx.fillRect(0,0,W,H);
+    const R=W/2*0.82;
+    const gap=H/3;
+    const centers=[0,1,2].map(i=>({cx:W/2,cy:gap*(i+0.5),R}));
+    centers.forEach(({cx,cy,R},i)=>{
+      drawZoomTriple(cx,cy,R);
+      const filled=curArr[i];
+      const isActive=i===activeSlot;
+      if(isActive){
+        zctx.strokeStyle='rgba(232,184,75,0.8)';zctx.lineWidth=4;
+        zctx.beginPath();zctx.arc(cx,cy,R*1.1,0,Math.PI*2);zctx.stroke();
+      }
+      if(filled){
+        // canvas削除済みのためax/ayはzoom座標そのまま使用
+        const dpx=filled.ax!=null?filled.ax:filled.rx*R*2+cx-R;
+        const dpy=filled.ay!=null?filled.ay:filled.ry*R*2+cy-R;
+        drawZoomDot(dpx,dpy,filled.zone,1,false);
+      }
+      zctx.font=`700 ${Math.max(R*0.16,14)}px DM Mono`;
+      zctx.fillStyle=isActive?'rgba(232,184,75,1)':'rgba(100,100,100,0.5)';
+      zctx.textAlign='left';zctx.textBaseline='top';
+      zctx.fillText(`${i+1}`,cx-R+8,cy-R+8);
+    });
+  } else {
+    const cx=W/2,cy=H/2,R=W/2-4;
+    zctx.fillStyle='#e8e8e8';zctx.fillRect(0,0,W,H);
+    drawZoomSingle(cx,cy,R);
+    zctx.font=`700 ${Math.max(W*0.028,12)}px DM Mono`;
+    zctx.fillStyle='rgba(80,80,80,0.7)';
+    zctx.textAlign='left';zctx.textBaseline='top';zctx.fillText('M',10,10);
+    curArr.forEach((a,i)=>{
+      if(a&&a.x!=null) drawZoomDot(a.x*W,a.y*H,a.zone,1,i===activeSlot);
+    });
+  }
+}
+
+function drawZoomSingle(cx,cy,R){
+  zctx.fillStyle='#e8e8e8';
+  zctx.beginPath();zctx.arc(cx,cy,R*1.05,0,Math.PI*2);zctx.fill();
+  const ZONES=[
+    {fill:'#f5d000',border:'rgba(255,245,100,1.0)',lw:2.5,label:'X'},
+    {fill:'#f0c800',border:'rgba(255,240,80,1.0)', lw:2.5,label:'10'},
+    {fill:'#e8b800',border:'rgba(255,230,60,1.0)', lw:2.5,label:'9'},
+    {fill:'#e02020',border:'rgba(255,120,120,1.0)',lw:2.2,label:'8'},
+    {fill:'#c81a1a',border:'rgba(255,120,120,1.0)',lw:2.2,label:'7'},
+    {fill:'#2060c8',border:'rgba(120,180,255,0.9)',lw:2.0,label:'6'},
+    {fill:'#1b4fa8',border:'rgba(120,180,255,0.9)',lw:2.0,label:'5'},
+    {fill:'#222222',border:'rgba(255,255,255,0.5)',lw:1.8,label:'4'},
+    {fill:'#1a1a1a',border:'rgba(255,255,255,0.5)',lw:1.8,label:'3'},
+    {fill:'#f0f0f0',border:'rgba(0,0,0,0.4)',      lw:1.8,label:'2'},
+    {fill:'#e8e8e8',border:'rgba(0,0,0,0.4)',      lw:1.8,label:'1'},
+  ];
+  const N=ZONES.length;
+  for(let i=N-1;i>=0;i--){
+    const r=R*(i+1)/N;
+    zctx.beginPath();zctx.arc(cx,cy,r,0,Math.PI*2);
+    zctx.fillStyle=ZONES[i].fill;zctx.fill();
+    zctx.strokeStyle=ZONES[i].border;zctx.lineWidth=ZONES[i].lw;zctx.stroke();
+  }
+  zctx.textAlign='center';zctx.textBaseline='middle';
+  for(let i=N-1;i>=0;i--){
+    const outerR=R*(i+1)/N,innerR=R*i/N,midR=(outerR+innerR)/2;
+    const zw=outerR-innerR;
+    const lx=cx+midR,ly=cy;
+    const fs=Math.min(zw*0.6,Math.max(R*0.055,6));
+    zctx.font=`700 ${fs}px DM Mono`;
+    const isY=i<=2,isR=i>=3&&i<=4,isB=i>=5&&i<=6,isK=i>=7&&i<=8,isW=i>=9;
+    zctx.fillStyle=isW?'rgba(0,0,0,0.1)':isK?'rgba(255,255,255,0.1)':'rgba(0,0,0,0.22)';
+    zctx.fillRect(lx-fs*0.7,ly-fs*0.6,fs*1.4,fs*1.2);
+    zctx.fillStyle=isY?'#000':isR?'#fff':isB?'#fff':isK?'#fff':'#333';
+    zctx.fillText(ZONES[i].label,lx,ly);
+  }
+  zctx.strokeStyle='rgba(255,255,255,0.07)';zctx.lineWidth=.6;
+  zctx.beginPath();zctx.moveTo(cx,cy-R);zctx.lineTo(cx,cy+R);zctx.stroke();
+  zctx.beginPath();zctx.moveTo(cx-R,cy);zctx.lineTo(cx+R,cy);zctx.stroke();
+}
+
+function drawZoomTriple(cx,cy,R){
+  const ZONES5=[
+    {label:'10',fill:'#f0c800',border:'rgba(255,240,80,1.0)', lw:2.5},
+    {label:'9', fill:'#e8b800',border:'rgba(255,230,60,1.0)', lw:2.5},
+    {label:'8', fill:'#e02020',border:'rgba(255,120,120,1.0)',lw:2.2},
+    {label:'7', fill:'#c81a1a',border:'rgba(255,120,120,1.0)',lw:2.2},
+    {label:'6', fill:'#2060c8',border:'rgba(120,180,255,0.9)',lw:2.0},
+  ];
+  const N=ZONES5.length;
+  for(let i=N-1;i>=0;i--){
+    const r=R*(i+1)/N;
+    zctx.beginPath();zctx.arc(cx,cy,r,0,Math.PI*2);
+    zctx.fillStyle=ZONES5[i].fill;zctx.fill();
+    zctx.strokeStyle=ZONES5[i].border;zctx.lineWidth=ZONES5[i].lw;zctx.stroke();
+  }
+  const xr=R/N*0.5;
+  zctx.strokeStyle='rgba(0,0,0,0.4)';zctx.lineWidth=1.5;
+  zctx.beginPath();zctx.moveTo(cx-xr,cy);zctx.lineTo(cx+xr,cy);zctx.stroke();
+  zctx.beginPath();zctx.moveTo(cx,cy-xr);zctx.lineTo(cx,cy+xr);zctx.stroke();
+  zctx.textAlign='center';zctx.textBaseline='middle';
+  for(let i=N-1;i>=0;i--){
+    const outerR=R*(i+1)/N,innerR=R*i/N;
+    const midR=(outerR+innerR)/2;
+    const zoneWidth=outerR-innerR;
+    const lx=cx+midR,ly=cy;
+    const fs=Math.min(zoneWidth*0.6,Math.max(R*0.08,7));
+    zctx.font=`700 ${fs}px DM Mono`;
+    const isY=i<=1,isR=i>=2&&i<=3;
+    zctx.fillStyle=isY?'rgba(0,0,0,0.18)':'rgba(0,0,0,0.25)';
+    zctx.fillRect(lx-fs*0.7,ly-fs*0.6,fs*1.4,fs*1.2);
+    zctx.fillStyle=isY?'#000':'#fff';
+    zctx.fillText(ZONES5[i].label,lx,ly);
+  }
+}
+
+function drawZoomDot(px,py,zone,alpha,highlight){
+  const W=zoomCanvas.width,r=Math.max(W*.022,12);
+  const s=ZONE_STYLE[zone]||ZONE_STYLE.M;
+  zctx.globalAlpha=alpha;
+  zctx.beginPath();zctx.arc(px,py,r,0,Math.PI*2);
+  zctx.fillStyle=highlight?'#fff':s.bg;zctx.fill();
+  zctx.strokeStyle=highlight?'#e8b84b':'rgba(0,0,0,.4)';
+  zctx.lineWidth=highlight?3:1.5;zctx.stroke();
+  zctx.fillStyle=highlight?'#000':s.fg;
+  zctx.font=`600 ${Math.max(W*.022,10)}px DM Mono`;
+  zctx.textAlign='center';zctx.textBaseline='middle';
+  zctx.fillText(zone,px,py);
+  zctx.globalAlpha=1;
+}
+
+function updateZoomSlots(){
+  const el=document.getElementById('zoomSlots');
+  el.innerHTML='';
+  const mode18=is18mMode();
+  const count=getArrowsPerEnd();
+  for(let i=0;i<count;i++){
+    const d=document.createElement('div');
+    d.className='zoom-slot'+(i===activeSlot?' active':'');
+    const sn=document.createElement('span');sn.className='snum';
+    sn.textContent=mode18?`的${i+1}`:i+1;
+    d.appendChild(sn);
+    if(curArr[i]){
+      const s=ZONE_STYLE[curArr[i].zone]||ZONE_STYLE.M;
+      d.style.background=s.bg;d.style.borderColor='transparent';
+      const sv=document.createElement('span');sv.style.color=s.fg;sv.textContent=curArr[i].zone;
+      d.appendChild(sv);
+    }
+    d.onclick=()=>{activeSlot=i;updateZoomSlots();drawZoomTarget();updateSlots();drawTarget();};
+    d.ondblclick=()=>{curArr[i]=null;activeSlot=i;updateZoomSlots();drawZoomTarget();updateSlots();drawTarget();};
+    el.appendChild(d);
+  }
+}
+
+// タップ判定：指を動かしていない場合のみ的中記録
+let zoomTouchStartX=0,zoomTouchStartY=0,zoomTouchMoved=false;
+zoomCanvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){
+    zoomTouchStartX=e.touches[0].clientX;
+    zoomTouchStartY=e.touches[0].clientY;
+    zoomTouchMoved=false;
+  }
+},{passive:true});
+zoomCanvas.addEventListener('touchmove',e=>{
+  if(e.touches.length>=2){
+    zoomTouchMoved=true; // ピンチ中はタップ無効
+  } else if(e.touches.length===1){
+    const dx=e.touches[0].clientX-zoomTouchStartX;
+    const dy=e.touches[0].clientY-zoomTouchStartY;
+    if(Math.hypot(dx,dy)>8) zoomTouchMoved=true;
+  }
+},{passive:true});
+zoomCanvas.addEventListener('touchend',e=>{
+  // ピンチ中、またはピンチ終了後300ms以内は記録しない
+  if(isPinching)return;
+  if(Date.now()-pinchEndTime<300)return;
+  if(zoomTouchMoved||e.changedTouches.length!==1)return;
+  const t=e.changedTouches[0];
+  handleZoomTap(t.clientX,t.clientY);
+  e.preventDefault();
+},{passive:false});
+
+zoomCanvas.addEventListener('click',e=>{
+  // タッチ端末ではtouchendで処理するのでclickは無視
+  if('ontouchstart' in window)return;
+  handleZoomTap(e.clientX,e.clientY);
+});
+
+function handleZoomTap(clientX,clientY){
+  const rect=zoomCanvas.getBoundingClientRect();
+  const W=zoomCanvas.width,H=zoomCanvas.height;
+  const scX=W/rect.width,scY=H/rect.height;
+  const zpx=(clientX-rect.left)*scX,zpy=(clientY-rect.top)*scY;
+  // canvasは削除済みのため座標変換不要（zoom座標をそのまま使用）
+  const mpx=zpx,mpy=zpy;
+  handleCanvasInput(mpx,mpy,W,H,zpx,zpy);
+  drawZoomTarget();updateZoomSlots();updateZoomLabel();
+  drawTarget();updateSlots();
+}
+
+// クリック処理をメイン・zoom共通関数に切り出し
+function handleCanvasInput(mpx,mpy,ZW,ZH,zpx,zpy){
+  const W=ZW,H=ZH;  // canvasはnullのためzoom側の解像度を使用
+  if(is18mMode()){
+    if(activeSlot>=3)return;
+    const R=ZW/2*0.82,gap=ZH/3;
+    const centers=[0,1,2].map(i=>({cx:ZW/2,cy:gap*(i+0.5),R}));
+    // zoom座標をメイン座標に変換
+    let targetSlot=activeSlot,minDist=Infinity;
+    for(let i=0;i<3;i++){
+      const {cx,cy,R:r}=centers[i];
+      const d=Math.hypot(mpx-cx,mpy-cy)/r;
+      if(d<=1.0&&d<minDist){minDist=d;targetSlot=i;}
+    }
+    const {cx,cy,R:r}=centers[targetSlot];
+    const dist=Math.hypot(mpx-cx,mpy-cy)/r;
+    const zone=dist<=1.0?posToZone18m(dist):'M';
+    const newArrow={rx:(mpx-(cx-r))/(r*2),ry:(mpy-(cy-r))/(r*2),ax:mpx,ay:mpy,zone};
+    // 2本目ルール適用
+    if(curArr[targetSlot]){
+      applyDoubleArrowRule(targetSlot,newArrow,centers);
+    } else {
+      curArr[targetSlot]=newArrow;
+      activeSlot=targetSlot;
+      let next=-1;
+      for(let j=activeSlot+1;j<3;j++){if(!curArr[j]){next=j;break;}}
+      if(next===-1)for(let j=0;j<3;j++){if(!curArr[j]){next=j;break;}}
+      activeSlot=next===-1?3:next;
+    }
+  } else {
+    const apEnd=getArrowsPerEnd();
+    if(activeSlot>=apEnd)return;
+    const cx=W/2,cy=H/2,R=W/2-4;
+    const dist=Math.hypot(mpx-cx,mpy-cy)/R;
+    if(dist>1.5)return;
+    curArr[activeSlot]={x:mpx/W,y:mpy/H,zone:posToZone(dist)};
+    let next=-1;
+    for(let i=activeSlot+1;i<apEnd;i++){if(!curArr[i]){next=i;break;}}
+    if(next===-1)for(let i=0;i<apEnd;i++){if(!curArr[i]){next=i;break;}}
+    activeSlot=next===-1?apEnd:next;
+  }
+}
+
+// ══════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════
+document.getElementById('mDate').value=new Date().toISOString().split('T')[0];
+updateDayOfWeek();
+document.getElementById('endLabel').textContent='R1 — E1';
+window.addEventListener('resize',resizeCanvas);
+resizeCanvas();
+updateSlots();
+updateRoundProgress();
+
+// ── iOSホーム画面追加バナー ──
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(isIOS&&!isStandalone&&!sessionStorage.getItem('pwa-banner-dismissed')){
+  const banner=document.createElement('div');
+  banner.style.cssText='position:fixed;bottom:0;left:0;right:0;background:#1e2330;border-top:1px solid #2a3045;padding:14px 16px;display:flex;align-items:center;gap:12px;z-index:9999;font-family:\'Zen Kaku Gothic New\',sans-serif';
+  banner.innerHTML=`
+    <span style="font-size:28px">🎯</span>
+    <div style="flex:1">
+      <div style="font-size:13px;font-weight:700;color:#e8eaf0">ホーム画面に追加</div>
+      <div style="font-size:11px;color:#6a7090;margin-top:2px">Safari の <b style="color:#e8b84b">共有</b> → <b style="color:#e8b84b">ホーム画面に追加</b> でアプリとして使えます</div>
+    </div>
+    <button onclick="this.parentElement.remove();sessionStorage.setItem('pwa-banner-dismissed','1')" style="background:transparent;border:none;color:#6a7090;font-size:20px;cursor:pointer;padding:4px">✕</button>`;
+  document.body.appendChild(banner);
+}
+</script>
+</body>
+</html>
